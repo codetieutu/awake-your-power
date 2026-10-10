@@ -1,0 +1,23 @@
+{
+  "name": "anh-em",
+  "type": "module",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/codetieutu/anh-em.git"
+  },
+  "author": "code tieu tu",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/codetieutu/anh-em/issues"
+  },
+  "homepage": "https://github.com/codetieutu/anh-em#readme",
+  "description": "",
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}
