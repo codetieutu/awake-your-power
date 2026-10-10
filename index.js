@@ -20,6 +20,14 @@ app.get("/", (req, res) => {
     `);
 });
 
+app.get("/hello", (req, res) => {
+    res.send(`
+        <h1>My Web Server</h1>
+        <p>Xin chào Cẩm Tiên dễ thương!</p>
+        
+    `);
+});
+
 // API trả về dữ liệu JSON
 app.get("/api/hello", (req, res) => {
     res.json({
