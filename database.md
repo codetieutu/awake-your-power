@@ -1,0 +1,27 @@
+table Users:
+- id
+- email
+- google_id     
+- name 
+- avartar_url
+- role
+- create_at
+- update_at
+- status
+table schedules:
+- id
+- datetime
+- create_at
+- update_at
+- Diary
+table tasks:
+- id
+- schedule_id
+- title
+- note
+- status (pending, happening, timeout, completed)
+- start
+- end
+- remind_time
+- create_at
+- update_at
