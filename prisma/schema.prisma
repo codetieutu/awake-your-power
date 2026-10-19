@@ -1,0 +1,78 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum Role {
+  admin
+  user
+}
+
+enum UserStatus {
+  active
+  inactive
+  banned
+}
+
+enum TaskStatus {
+  pending
+  happening
+  timeout
+  completed
+}
+
+model User {
+  id         Int        @id @default(autoincrement())
+  email      String     @unique
+  google_id  String?    @unique @map("google_id")
+  name       String
+  avatar_url String?    @map("avatar_url")
+  role       Role       @default(user)
+  status     UserStatus @default(active)
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+
+  schedules  Schedule[]
+
+  @@map("users")
+}
+
+model Schedule {
+  id         Int      @id @default(autoincrement())
+  user_id    Int      @map("user_id")
+  datetime   DateTime
+  diary      String?  @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  tasks      Task[]
+
+  @@map("schedules")
+}
+
+model Task {
+  id          Int        @id @default(autoincrement())
+  schedule_id Int        @map("schedule_id")
+  title       String
+  note        String?    @db.Text
+  status      TaskStatus @default(pending)
+  start       DateTime?
+  end         DateTime?
+  remind_time DateTime?  @map("remind_time")
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+
+  schedule    Schedule   @relation(fields: [schedule_id], references: [id], onDelete: Cascade)
+
+  @@map("tasks")
+}

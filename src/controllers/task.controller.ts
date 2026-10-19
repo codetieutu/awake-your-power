@@ -1,12 +1,32 @@
 import { Request, Response, NextFunction } from "express";
 import { successResponse } from "../utils/response.js";
-import { getAllTasks, createNewTask } from "../services/task.service.js";
-import { CreateTaskDTO } from "../types/task.types.js";
+import {
+  getAllTasks,
+  getTaskById,
+  createNewTask,
+  updateExistingTask,
+  deleteExistingTask,
+} from "../services/task.service.js";
+import { CreateTaskDTO, UpdateTaskDTO } from "../types/task.types.js";
 
-export const getTasks = async (_req: Request, res: Response, next: NextFunction) => {
+export const getTasks = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const tasks = await getAllTasks();
+    const scheduleId = req.query.schedule_id ? parseInt(req.query.schedule_id as string, 10) : undefined;
+    const tasks = await getAllTasks(scheduleId);
     return successResponse(res, "Lấy danh sách công việc thành công", tasks);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getSingleTask = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const task = await getTaskById(id);
+    if (!task) {
+      return res.status(404).json({ success: false, message: "Không tìm thấy công việc" });
+    }
+    return successResponse(res, "Lấy chi tiết công việc thành công", task);
   } catch (error) {
     next(error);
   }
@@ -22,3 +42,23 @@ export const createTask = async (req: Request, res: Response, next: NextFunction
   }
 };
 
+export const updateTask = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const data: UpdateTaskDTO = req.body;
+    const updated = await updateExistingTask(id, data);
+    return successResponse(res, "Cập nhật công việc thành công", updated);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteTask = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    await deleteExistingTask(id);
+    return successResponse(res, "Xóa công việc thành công", null);
+  } catch (error) {
+    next(error);
+  }
+};

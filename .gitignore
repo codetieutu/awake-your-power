@@ -2,3 +2,7 @@ node_modules/
 package-lock.json
 .env
 dist/
+
+/src/generated/prisma
+
+/generated/prisma
