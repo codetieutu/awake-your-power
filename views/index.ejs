@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bảng điều khiển - Anh Em System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+    body { min-height: 100vh; background: #0b0f19; color: #f8fafc; padding: 32px 20px; }
+    .container { max-width: 900px; margin: 0 auto; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; padding-bottom: 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
+    .user-info { display: flex; align-items: center; gap: 14px; }
+    .avatar { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 2px solid #3b82f6; }
+    .user-text h2 { font-size: 18px; font-weight: 700; }
+    .user-text p { font-size: 13px; color: #94a3b8; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; text-transform: uppercase; }
+    .badge-active { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.4); }
+    .btn-logout { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); padding: 8px 16px; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600; transition: all 0.2s; }
+    .btn-logout:hover { background: rgba(239, 68, 68, 0.25); }
+
+    .card { background: #131b2e; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; padding: 24px; margin-bottom: 24px; }
+    .card h3 { font-size: 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+    
+    .whitelist-form { display: flex; gap: 10px; margin-bottom: 20px; }
+    .whitelist-form input { flex: 1; padding: 10px 14px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: white; font-size: 14px; }
+    .whitelist-form input:focus { outline: none; border-color: #3b82f6; }
+    .whitelist-form button { background: #3b82f6; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    .whitelist-form button:hover { background: #2563eb; }
+
+    .email-list { list-style: none; }
+    .email-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: rgba(255, 255, 255, 0.03); border-radius: 8px; margin-bottom: 8px; font-size: 14px; }
+    .btn-del { color: #f87171; background: none; border: none; cursor: pointer; font-size: 13px; }
+    .btn-del:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="user-info">
+        <% if (user.avatar_url) { %>
+          <img src="<%= user.avatar_url %>" alt="Avatar" class="avatar">
+        <% } else { %>
+          <div class="avatar" style="background:#3b82f6; display:flex; align-items:center; justify-content:center; font-weight:700;">
+            <%= user.name ? user.name.charAt(0).toUpperCase() : 'U' %>
+          </div>
+        <% } %>
+        <div class="user-text">
+          <h2><%= user.name %> <span class="badge badge-active"><%= user.status %></span></h2>
+          <p><%= user.email %> • Vai trò: <%= user.role %></p>
+        </div>
+      </div>
+      <a href="/logout" class="btn-logout">Đăng xuất</a>
+    </header>
+
+    <!-- Quản lý cấp phép Email trước khi đăng nhập -->
+    <div class="card">
+      <h3>
+        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" y1="8" x2="19" y2="14"></line><line x1="22" y1="11" x2="16" y2="11"></line></svg>
+        Quản lý danh sách email được phép đăng nhập (Whitelist)
+      </h3>
+      <p style="font-size: 13px; color: #94a3b8; margin-bottom: 16px;">
+        Thêm trước email Google vào đây. Khi người dùng dùng email này đăng nhập qua Google, tài khoản sẽ được kích hoạt với trạng thái <strong>active</strong>. Nếu người dùng đăng nhập bằng email chưa có trong danh sách, tài khoản sẽ bị tự động khóa (<strong>banned</strong>).
+      </p>
+
+      <form class="whitelist-form" onsubmit="handleAddEmail(event)">
+        <input type="email" id="emailInput" placeholder="Nhập địa chỉ email Google cần cấp phép..." required>
+        <button type="submit">Thêm email</button>
+      </form>
+
+      <div id="emailListContainer">
+        <ul class="email-list" id="emailList">
+          <% if (allowedEmails && allowedEmails.length > 0) { %>
+            <% allowedEmails.forEach(item => { %>
+              <li class="email-item">
+                <span><%= item.email %> <small style="color:#64748b; margin-left:8px;"><%= new Date(item.createdAt).toLocaleString('vi-VN') %></small></span>
+                <button class="btn-del" onclick="handleDeleteEmail('<%= item.email %>')">Xóa</button>
+              </li>
+            <% }) %>
+          <% } else { %>
+            <p style="color:#64748b; font-size:13px;" id="emptyMsg">Chưa có email nào trong danh sách cấp phép.</p>
+          <% } %>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    async function handleAddEmail(e) {
+      e.preventDefault();
+      const input = document.getElementById('emailInput');
+      const email = input.value.trim();
+      if (!email) return;
+
+      try {
+        const res = await fetch('/api/auth/allowed-emails', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email })
+        });
+        const data = await res.json();
+        if (data.success) {
+          input.value = '';
+          window.location.reload();
+        } else {
+          alert(data.message || 'Lỗi khi thêm email');
+        }
+      } catch (err) {
+        alert('Lỗi kết nối máy chủ');
+      }
+    }
+
+    async function handleDeleteEmail(email) {
+      if (!confirm('Bạn có chắc muốn xóa email ' + email + ' khỏi danh sách cấp phép?')) return;
+      try {
+        const res = await fetch('/api/auth/allowed-emails/' + encodeURIComponent(email), {
+          method: 'DELETE'
+        });
+        const data = await res.json();
+        if (data.success) {
+          window.location.reload();
+        } else {
+          alert(data.message || 'Lỗi khi xóa email');
+        }
+      } catch (err) {
+        alert('Lỗi kết nối');
+      }
+    }
+  </script>
+</body>
+</html>
+

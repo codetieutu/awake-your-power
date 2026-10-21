@@ -9,10 +9,23 @@ export interface User {
   avatar_url?: string | null;
   role: UserRole;
   status: UserStatus;
-  created_at: Date;
-  updated_at: Date;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
-export type CreateUserDTO = Omit<User, "id" | "created_at" | "updated_at">;
-export type UpdateUserDTO = Partial<CreateUserDTO>;
+export interface AllowedEmail {
+  id: number;
+  email: string;
+  createdAt: Date;
+}
 
+export type CreateUserDTO = {
+  email: string;
+  name: string;
+  google_id?: string | null;
+  avatar_url?: string | null;
+  role?: UserRole;
+  status?: UserStatus;
+};
+
+export type UpdateUserDTO = Partial<CreateUserDTO>;

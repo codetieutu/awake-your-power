@@ -5,7 +5,7 @@ export const getAllTasks = async (scheduleId?: number) => {
   return await prisma.task.findMany({
     where: scheduleId ? { schedule_id: scheduleId } : undefined,
     orderBy: {
-      created_at: "desc",
+      createdAt: "desc",
     },
   });
 };

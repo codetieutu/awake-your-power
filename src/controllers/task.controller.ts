@@ -9,6 +9,11 @@ import {
 } from "../services/task.service.js";
 import { CreateTaskDTO, UpdateTaskDTO } from "../types/task.types.js";
 
+const parseParamId = (idParam: string | string[] | undefined): number => {
+  const str = Array.isArray(idParam) ? idParam[0] : idParam;
+  return parseInt(str || "0", 10);
+};
+
 export const getTasks = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const scheduleId = req.query.schedule_id ? parseInt(req.query.schedule_id as string, 10) : undefined;
@@ -21,7 +26,7 @@ export const getTasks = async (req: Request, res: Response, next: NextFunction) 
 
 export const getSingleTask = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const id = parseInt(req.params.id, 10);
+    const id = parseParamId(req.params.id);
     const task = await getTaskById(id);
     if (!task) {
       return res.status(404).json({ success: false, message: "Không tìm thấy công việc" });
@@ -44,7 +49,7 @@ export const createTask = async (req: Request, res: Response, next: NextFunction
 
 export const updateTask = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const id = parseInt(req.params.id, 10);
+    const id = parseParamId(req.params.id);
     const data: UpdateTaskDTO = req.body;
     const updated = await updateExistingTask(id, data);
     return successResponse(res, "Cập nhật công việc thành công", updated);
@@ -55,7 +60,7 @@ export const updateTask = async (req: Request, res: Response, next: NextFunction
 
 export const deleteTask = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const id = parseInt(req.params.id, 10);
+    const id = parseParamId(req.params.id);
     await deleteExistingTask(id);
     return successResponse(res, "Xóa công việc thành công", null);
   } catch (error) {

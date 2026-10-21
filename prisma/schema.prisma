@@ -5,7 +5,7 @@
 
 generator client {
   provider = "prisma-client"
-  output   = "../generated/prisma"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
@@ -38,24 +38,32 @@ model User {
   avatar_url String?    @map("avatar_url")
   role       Role       @default(user)
   status     UserStatus @default(active)
-  createdAt DateTime   @default(now()) @map("created_at")
-  updatedAt DateTime   @updatedAt @map("updated_at")
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
 
   schedules  Schedule[]
 
   @@map("users")
 }
 
+model AllowedEmail {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("allowed_emails")
+}
+
 model Schedule {
-  id         Int      @id @default(autoincrement())
-  user_id    Int      @map("user_id")
-  datetime   DateTime
-  diary      String?  @db.Text
+  id        Int      @id @default(autoincrement())
+  user_id   Int      @map("user_id")
+  datetime  DateTime
+  diary     String?  @db.Text
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  tasks      Task[]
+  user      User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  tasks     Task[]
 
   @@map("schedules")
 }
@@ -69,8 +77,8 @@ model Task {
   start       DateTime?
   end         DateTime?
   remind_time DateTime?  @map("remind_time")
-  createdAt  DateTime   @default(now()) @map("created_at")
-  updatedAt  DateTime   @updatedAt @map("updated_at")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
 
   schedule    Schedule   @relation(fields: [schedule_id], references: [id], onDelete: Cascade)
 

@@ -1,53 +1,68 @@
 import express, { Application, Request, Response } from "express";
+import path from "path";
+import { fileURLToPath } from "url";
+import cookieParser from "cookie-parser";
+import jwt from "jsonwebtoken";
 import apiRoutes from "./routes/index.js";
+import authRoutes from "./routes/auth.routes.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
+import { config } from "./config/index.js";
+import prisma from "./config/prisma.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app: Application = express();
+
+// Cấu hình View Engine EJS
+app.set("view engine", "ejs");
+app.set("views", path.join(__dirname, "../views"));
 
 // Middlewares
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
 
-// Trang chủ kiểm tra hoạt động server
-app.get("/", (_req: Request, res: Response) => {
-  res.send(`
-    <!DOCTYPE html>
-    <html lang="vi">
-    <head>
-      <meta charset="UTF-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>Anh Em Server (TypeScript)</title>
-      <style>
-        body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; background: #0f172a; color: #f8fafc; }
-        .card { background: #1e293b; padding: 2.5rem; border-radius: 16px; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3); text-align: center; max-width: 480px; border: 1px solid #334155; }
-        .badge { background: #3178c6; color: white; padding: 4px 10px; border-radius: 9999px; font-size: 13px; font-weight: 600; display: inline-block; margin-bottom: 12px; }
-        h1 { margin-top: 0; font-size: 26px; }
-        button { background: #3b82f6; color: white; border: none; padding: 12px 24px; border-radius: 8px; cursor: pointer; font-size: 15px; font-weight: 500; transition: background 0.2s; }
-        button:hover { background: #2563eb; }
-      </style>
-    </head>
-    <body>
-      <div class="card">
-        <span class="badge">TypeScript 5</span>
-        <h1>🚀 Anh Em API Server</h1>
-        <p>Hệ thống Express 5 + TypeScript đang hoạt động trơn tru!</p>
-        <button onclick="fetch('/api/hello')
-            .then(res => res.json())
-            .then(data => alert(data.message))
-            .catch(err => alert('Lỗi kết nối: ' + err))">
-            Gửi yêu cầu thử nghiệm đến API
-        </button>
-      </div>
-    </body>
-    </html>
-  `);
-});
+// Định tuyến Authentication & Google Login
+app.use("/", authRoutes);
 
-app.get("/hello", (_req: Request, res: Response) => {
-  res.send(`
-    <h1>My Web Server</h1>
-    <p>Xin chào Nguyễn Đức Hà Nha!</p>
-  `);
+// Trang chủ Dashboard (yêu cầu đăng nhập tài khoản hợp lệ)
+app.get("/", async (req: Request, res: Response) => {
+  const token = req.cookies?.auth_token;
+  if (!token) {
+    return res.redirect("/login");
+  }
+
+  try {
+    const decoded = jwt.verify(token, config.jwtSecret) as any;
+    if (decoded.status === "banned") {
+      res.clearCookie("auth_token");
+      return res.redirect("/login?error=" + encodeURIComponent("Tài khoản của bạn đã bị khóa (banned)"));
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.id },
+    });
+
+    if (!user || user.status === "banned") {
+      res.clearCookie("auth_token");
+      return res.redirect(
+        "/login?error=" + encodeURIComponent("Tài khoản không tồn tại hoặc đã bị khóa (status: banned)")
+      );
+    }
+
+    const allowedEmails = await prisma.allowedEmail.findMany({
+      orderBy: { createdAt: "desc" },
+    });
+
+    return res.render("index", {
+      user,
+      allowedEmails,
+    });
+  } catch (err) {
+    res.clearCookie("auth_token");
+    return res.redirect("/login");
+  }
 });
 
 // Gắn toàn bộ API vào tiền tố /api
@@ -58,4 +73,3 @@ app.use(notFoundHandler);
 app.use(errorHandler);
 
 export default app;
-
