@@ -31,7 +31,6 @@ export const getGoogleAuthUrl = (): string => {
     access_type: "offline",
     prompt: "select_account",
   });
-
   return `${rootUrl}?${params.toString()}`;
 };
 

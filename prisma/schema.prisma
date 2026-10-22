@@ -30,6 +30,19 @@ enum TaskStatus {
   completed
 }
 
+enum Priority {
+  low
+  medium
+  high
+}
+
+enum Category {
+  work
+  study
+  personal
+  relax
+}
+
 model User {
   id         Int        @id @default(autoincrement())
   email      String     @unique
@@ -73,10 +86,13 @@ model Task {
   schedule_id Int        @map("schedule_id")
   title       String
   note        String?    @db.Text
+  category    Category   @default(work)
+  priority    Priority   @default(medium)
   status      TaskStatus @default(pending)
   start       DateTime?
   end         DateTime?
   remind_time DateTime?  @map("remind_time")
+  remind_sent Boolean    @default(false) @map("remind_sent")
   createdAt   DateTime   @default(now()) @map("created_at")
   updatedAt   DateTime   @updatedAt @map("updated_at")
 

@@ -5,14 +5,20 @@ import {
   createTask,
   updateTask,
   deleteTask,
+  toggleTask,
 } from "../controllers/task.controller.js";
+import { requireAuth } from "../middlewares/auth.middleware.js";
 
 const router: Router = Router();
+
+// Tất cả các thao tác với công việc đều yêu cầu xác thực
+router.use(requireAuth);
 
 router.get("/", getTasks);
 router.get("/:id", getSingleTask);
 router.post("/", createTask);
 router.put("/:id", updateTask);
+router.patch("/:id/toggle", toggleTask);
 router.delete("/:id", deleteTask);
 
 export default router;

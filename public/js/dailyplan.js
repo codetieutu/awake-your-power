@@ -1,0 +1,636 @@
+/**
+ * DailyPlan - Quản lý lịch làm việc hằng ngày
+ * Kết nối REST API Backend Express & Prisma
+ */
+
+// Định dạng ngày thành chuỗi YYYY-MM-DD
+function formatDateToISO(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+// Chuyển đối tượng Date / chuỗi ISO thành giờ HH:mm
+function formatTimeToHHMM(dateValue) {
+  if (!dateValue) return '';
+  const d = new Date(dateValue);
+  if (isNaN(d.getTime())) return '';
+  const h = String(d.getHours()).padStart(2, '0');
+  const m = String(d.getMinutes()).padStart(2, '0');
+  return `${h}:${m}`;
+}
+
+// Khởi tạo ngày hiện tại
+const TODAY_STR = formatDateToISO(new Date());
+
+class DailyPlanApp {
+  constructor() {
+    this.selectedDate = TODAY_STR;
+    this.currentViewMode = 'today'; // 'dashboard' | 'today' | 'all-tasks' | 'completed'
+    this.filterCategory = 'all';
+    this.filterPriority = 'all';
+    this.filterStatusTab = 'all'; // 'all' | 'uncompleted' | 'completed'
+    this.searchKeyword = '';
+    this.tasks = [];
+    this.isLoading = false;
+
+    this.initElements();
+    this.bindEvents();
+    this.fetchTasks();
+  }
+
+  initElements() {
+    this.dateInput = document.getElementById('selectedDateInput');
+    this.headerDateText = document.getElementById('headerDateText');
+    this.taskListContainer = document.getElementById('taskListContainer');
+    this.emptyState = document.getElementById('emptyState');
+    this.searchBox = document.getElementById('searchTaskInput');
+    this.categorySelect = document.getElementById('filterCategorySelect');
+    this.prioritySelect = document.getElementById('filterPrioritySelect');
+
+    // Stats elements
+    this.statTotal = document.getElementById('statTotalTasks');
+    this.statCompleted = document.getElementById('statCompletedTasks');
+    this.statPending = document.getElementById('statPendingTasks');
+    this.statRate = document.getElementById('statCompletionRate');
+    this.statProgressBar = document.getElementById('statProgressBar');
+
+    // Modal elements
+    this.taskModalEl = document.getElementById('taskModal');
+    this.taskModal = new bootstrap.Modal(this.taskModalEl);
+    this.taskForm = document.getElementById('taskForm');
+    this.modalTitle = document.getElementById('taskModalTitle');
+    this.taskIdInput = document.getElementById('taskId');
+    this.taskTitleInput = document.getElementById('taskTitle');
+    this.taskNoteInput = document.getElementById('taskNote');
+    this.taskDateInput = document.getElementById('taskDate');
+    this.taskStartInput = document.getElementById('taskStart');
+    this.taskEndInput = document.getElementById('taskEnd');
+    this.taskCategoryInput = document.getElementById('taskCategory');
+    this.taskPriorityInput = document.getElementById('taskPriority');
+    this.taskStatusInput = document.getElementById('taskStatus');
+    this.taskRemindSwitch = document.getElementById('taskRemindSwitch');
+    this.taskRemindTimeGroup = document.getElementById('taskRemindTimeGroup');
+    this.taskRemindTimeInput = document.getElementById('taskRemindTime');
+
+    // Sidebar
+    this.sidebar = document.getElementById('appSidebar');
+    this.sidebarBackdrop = document.getElementById('sidebarBackdrop');
+  }
+
+  bindEvents() {
+    // Thay đổi ngày chọn
+    if (this.dateInput) {
+      this.dateInput.value = this.selectedDate;
+      this.dateInput.addEventListener('change', (e) => {
+        this.selectedDate = e.target.value;
+        this.fetchTasks();
+      });
+    }
+
+    // Nút Hôm nay
+    document.getElementById('btnToday')?.addEventListener('click', () => {
+      this.selectedDate = TODAY_STR;
+      if (this.dateInput) this.dateInput.value = TODAY_STR;
+      this.fetchTasks();
+    });
+
+    // Nút lùi / tiến 1 ngày
+    document.getElementById('btnPrevDay')?.addEventListener('click', () => this.shiftDay(-1));
+    document.getElementById('btnNextDay')?.addEventListener('click', () => this.shiftDay(1));
+
+    // Bộ lọc Search & Selects
+    this.searchBox?.addEventListener('input', (e) => {
+      this.searchKeyword = e.target.value.trim().toLowerCase();
+      this.renderTasks();
+    });
+
+    this.categorySelect?.addEventListener('change', (e) => {
+      this.filterCategory = e.target.value;
+      this.renderTasks();
+    });
+
+    this.prioritySelect?.addEventListener('change', (e) => {
+      this.filterPriority = e.target.value;
+      this.renderTasks();
+    });
+
+    // Segmented tab buttons (Tất cả / Chưa xong / Đã xong)
+    document.querySelectorAll('.tab-pill-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        document.querySelectorAll('.tab-pill-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        this.filterStatusTab = btn.getAttribute('data-tab');
+        this.renderTasks();
+      });
+    });
+
+    // Sidebar navigation clicks
+    document.querySelectorAll('.sidebar-nav-link[data-nav]').forEach((link) => {
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        document.querySelectorAll('.sidebar-nav-link').forEach((l) => l.classList.remove('active'));
+        link.classList.add('active');
+        this.currentViewMode = link.getAttribute('data-nav');
+        this.handleNavChange();
+        this.closeMobileSidebar();
+      });
+    });
+
+    // Toggle Sidebar Desktop
+    document.getElementById('sidebarToggleBtn')?.addEventListener('click', () => {
+      this.sidebar.classList.toggle('collapsed');
+    });
+
+    // Toggle Sidebar Mobile
+    document.getElementById('btnMobileMenu')?.addEventListener('click', () => {
+      this.sidebar.classList.add('show-mobile');
+      this.sidebarBackdrop.classList.add('active');
+    });
+
+    this.sidebarBackdrop?.addEventListener('click', () => {
+      this.closeMobileSidebar();
+    });
+
+    // Bật tắt ô chọn thời gian nhắc nhở trong Modal
+    this.taskRemindSwitch?.addEventListener('change', (e) => {
+      if (this.taskRemindTimeGroup) {
+        this.taskRemindTimeGroup.style.display = e.target.checked ? 'block' : 'none';
+      }
+    });
+
+    // Lưu công việc trong form Modal
+    this.taskForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.saveTaskFromForm();
+    });
+  }
+
+  closeMobileSidebar() {
+    this.sidebar?.classList.remove('show-mobile');
+    this.sidebarBackdrop?.classList.remove('active');
+  }
+
+  shiftDay(offset) {
+    const d = new Date(this.selectedDate);
+    d.setDate(d.getDate() + offset);
+    this.selectedDate = formatDateToISO(d);
+    if (this.dateInput) this.dateInput.value = this.selectedDate;
+    this.fetchTasks();
+  }
+
+  handleNavChange() {
+    if (this.currentViewMode === 'today') {
+      this.selectedDate = TODAY_STR;
+      if (this.dateInput) this.dateInput.value = TODAY_STR;
+      this.filterStatusTab = 'all';
+    } else if (this.currentViewMode === 'completed') {
+      this.filterStatusTab = 'completed';
+    } else if (this.currentViewMode === 'all-tasks') {
+      this.filterStatusTab = 'all';
+    }
+    this.fetchTasks();
+  }
+
+  formatDateTitle(isoString) {
+    const parts = isoString.split('-');
+    const dateObj = new Date(parts[0], parts[1] - 1, parts[2]);
+    const days = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
+    const dayOfWeek = days[dateObj.getDay()];
+    const isToday = isoString === TODAY_STR;
+    return `${isToday ? 'Hôm nay, ' : ''}${dayOfWeek}, ngày ${parts[2]} tháng ${parts[1]} năm ${parts[0]}`;
+  }
+
+  /**
+   * Gọi API Backend lấy danh sách công việc
+   */
+  async fetchTasks() {
+    this.isLoading = true;
+    try {
+      let url = '/api/tasks';
+      // Nếu xem lịch ngày thì truyền tham số date
+      if (this.currentViewMode === 'today' || this.currentViewMode === 'dashboard') {
+        url += `?date=${encodeURIComponent(this.selectedDate)}`;
+      }
+
+      const res = await fetch(url);
+      const result = await res.json();
+
+      if (result.success && Array.isArray(result.data)) {
+        this.tasks = result.data.map((item) => {
+          const startDate = item.start ? new Date(item.start) : null;
+          const endDate = item.end ? new Date(item.end) : null;
+          const remindDate = item.remind_time ? new Date(item.remind_time) : null;
+
+          let diffMinutes = 15;
+          if (startDate && remindDate) {
+            diffMinutes = Math.max(5, Math.round((startDate.getTime() - remindDate.getTime()) / 60000));
+          }
+
+          return {
+            id: item.id,
+            title: item.title,
+            note: item.note || '',
+            date: startDate ? formatDateToISO(startDate) : this.selectedDate,
+            startTime: formatTimeToHHMM(item.start),
+            endTime: formatTimeToHHMM(item.end),
+            category: item.category || 'work',
+            priority: item.priority || 'medium',
+            status: item.status || 'pending',
+            remind: !!item.remind_time,
+            remindTime: String(diffMinutes),
+            remind_sent: !!item.remind_sent,
+          };
+        });
+      } else {
+        this.tasks = [];
+      }
+    } catch (err) {
+      console.error('Lỗi khi tải danh sách công việc:', err);
+    } finally {
+      this.isLoading = false;
+      this.render();
+    }
+  }
+
+  render() {
+    // 1. Cập nhật Tiêu đề ngày
+    if (this.headerDateText) {
+      this.headerDateText.innerHTML = `<i class="bi bi-calendar3 me-1"></i> ${this.formatDateTitle(this.selectedDate)}`;
+    }
+
+    // 2. Cập nhật Thống kê
+    this.renderStats();
+
+    // 3. Render danh sách công việc
+    this.renderTasks();
+
+    // 4. Cập nhật số đếm trên sidebar
+    this.updateSidebarCounters();
+  }
+
+  updateSidebarCounters() {
+    const todayTasks = this.tasks.filter((t) => t.date === TODAY_STR);
+    const completedTasks = this.tasks.filter((t) => t.status === 'completed');
+
+    const badgeToday = document.getElementById('badgeTodayCount');
+    const badgeAll = document.getElementById('badgeAllCount');
+    const badgeCompleted = document.getElementById('badgeCompletedCount');
+
+    if (badgeToday) badgeToday.innerText = todayTasks.length;
+    if (badgeAll) badgeAll.innerText = this.tasks.length;
+    if (badgeCompleted) badgeCompleted.innerText = completedTasks.length;
+  }
+
+  getFilteredTasks() {
+    return this.tasks
+      .filter((task) => {
+        // Lọc theo ngày nếu đang ở chế độ xem 'today'
+        if (this.currentViewMode === 'today') {
+          if (task.date !== this.selectedDate) return false;
+        }
+
+        // Lọc theo tab trạng thái
+        if (this.filterStatusTab === 'uncompleted' && task.status === 'completed') return false;
+        if (this.filterStatusTab === 'completed' && task.status !== 'completed') return false;
+
+        // Lọc theo Danh mục
+        if (this.filterCategory !== 'all' && task.category !== this.filterCategory) return false;
+
+        // Lọc theo Mức độ ưu tiên
+        if (this.filterPriority !== 'all' && task.priority !== this.filterPriority) return false;
+
+        // Lọc theo từ khóa tìm kiếm
+        if (this.searchKeyword) {
+          const titleMatch = task.title.toLowerCase().includes(this.searchKeyword);
+          const noteMatch = (task.note || '').toLowerCase().includes(this.searchKeyword);
+          if (!titleMatch && !noteMatch) return false;
+        }
+
+        return true;
+      })
+      .sort((a, b) => (a.startTime || '00:00').localeCompare(b.startTime || '00:00'));
+  }
+
+  renderStats() {
+    const dayTasks = this.tasks.filter((t) => t.date === this.selectedDate);
+    const total = dayTasks.length;
+    const completed = dayTasks.filter((t) => t.status === 'completed').length;
+    const pending = dayTasks.filter((t) => t.status !== 'completed').length;
+    const rate = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+    if (this.statTotal) this.statTotal.innerText = total;
+    if (this.statCompleted) this.statCompleted.innerText = completed;
+    if (this.statPending) this.statPending.innerText = pending;
+    if (this.statRate) this.statRate.innerText = `${rate}%`;
+    if (this.statProgressBar) {
+      this.statProgressBar.style.width = `${rate}%`;
+      this.statProgressBar.className = `stat-progress-bar ${rate === 100 ? 'bg-success' : ''}`;
+    }
+  }
+
+  renderTasks() {
+    const filteredTasks = this.getFilteredTasks();
+
+    if (!this.taskListContainer) return;
+
+    if (filteredTasks.length === 0) {
+      this.taskListContainer.innerHTML = '';
+      if (this.emptyState) this.emptyState.style.display = 'block';
+      return;
+    }
+
+    if (this.emptyState) this.emptyState.style.display = 'none';
+
+    let html = '';
+
+    filteredTasks.forEach((task, index) => {
+      const isCompleted = task.status === 'completed';
+      const isHappening = task.status === 'happening';
+
+      // Danh mục
+      const categoryMap = {
+        work: { label: 'Công việc', class: 'category-work', icon: 'bi-briefcase' },
+        study: { label: 'Học tập', class: 'category-study', icon: 'bi-book' },
+        personal: { label: 'Cá nhân', class: 'category-personal', icon: 'bi-person' },
+        relax: { label: 'Nghỉ ngơi', class: 'category-relax', icon: 'bi-cup-hot' },
+      };
+      const cat = categoryMap[task.category] || categoryMap.work;
+
+      // Ưu tiên
+      const priorityMap = {
+        high: { label: 'Ưu tiên Cao', class: 'priority-high' },
+        medium: { label: 'Ưu tiên Trung bình', class: 'priority-medium' },
+        low: { label: 'Ưu tiên Thấp', class: 'priority-low' },
+      };
+      const prio = priorityMap[task.priority] || priorityMap.medium;
+
+      // Trạng thái
+      const statusMap = {
+        happening: { label: 'Đang diễn ra', class: 'status-happening' },
+        pending: { label: 'Chờ thực hiện', class: 'status-pending' },
+        completed: { label: 'Đã hoàn thành', class: 'status-completed' },
+      };
+      const st = statusMap[task.status] || statusMap.pending;
+
+      const rowClass = isCompleted ? 'completed' : isHappening ? 'happening' : '';
+
+      html += `
+        <div class="timeline-row ${rowClass}" id="task-row-${task.id}">
+          <div class="timeline-time-col">
+            <div class="time-start">${task.startTime || '--:--'}</div>
+            <div class="time-end">${task.endTime ? `đến ${task.endTime}` : ''}</div>
+          </div>
+
+          <div class="timeline-dot"></div>
+
+          <div class="task-card">
+            <div class="task-left">
+              <div class="task-checkbox-wrapper">
+                <input 
+                  type="checkbox" 
+                  class="task-check-input" 
+                  ${isCompleted ? 'checked' : ''} 
+                  onchange="app.toggleTaskStatus(${task.id})"
+                  title="${isCompleted ? 'Đánh dấu chưa hoàn thành' : 'Đánh dấu đã hoàn thành'}"
+                />
+              </div>
+
+              <div class="task-info">
+                <div class="task-title">${this.escapeHtml(task.title)}</div>
+                ${task.note ? `<div class="task-desc">${this.escapeHtml(task.note)}</div>` : ''}
+
+                <div class="task-badges">
+                  <span class="badge-category ${cat.class}">
+                    <i class="bi ${cat.icon}"></i> ${cat.label}
+                  </span>
+                  <span class="badge-priority ${prio.class}">
+                    ${prio.label}
+                  </span>
+                  <span class="badge-status ${st.class}">
+                    ${st.label}
+                  </span>
+                  ${
+                    task.remind
+                      ? `
+                    <span class="badge-remind" title="Nhắc nhở qua Telegram trước ${task.remindTime || 15} phút">
+                      <i class="bi bi-bell-fill text-warning"></i> ${task.remindTime || 15}p (Telegram)
+                    </span>
+                  `
+                      : ''
+                  }
+                </div>
+              </div>
+            </div>
+
+            <div class="task-actions">
+              <button class="task-action-btn" onclick="app.openEditModal(${task.id})" title="Chỉnh sửa">
+                <i class="bi bi-pencil"></i>
+              </button>
+              <button class="task-action-btn btn-delete" onclick="app.deleteTask(${task.id})" title="Xóa công việc">
+                <i class="bi bi-trash"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    });
+
+    this.taskListContainer.innerHTML = html;
+  }
+
+  escapeHtml(str) {
+    if (!str) return '';
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  // Mở Modal thêm công việc
+  openAddModal(defaultStart = '09:00', defaultEnd = '10:00') {
+    this.modalTitle.innerText = 'Thêm công việc mới';
+    this.taskForm.reset();
+    this.taskIdInput.value = '';
+    this.taskDateInput.value = this.selectedDate;
+    this.taskStartInput.value = defaultStart;
+    this.taskEndInput.value = defaultEnd;
+    this.taskCategoryInput.value = 'work';
+    this.taskPriorityInput.value = 'medium';
+    this.taskStatusInput.value = 'pending';
+    this.taskRemindSwitch.checked = false;
+    if (this.taskRemindTimeGroup) this.taskRemindTimeGroup.style.display = 'none';
+
+    this.taskModal.show();
+  }
+
+  // Mở Modal chỉnh sửa công việc
+  openEditModal(taskId) {
+    const task = this.tasks.find((t) => t.id === taskId);
+    if (!task) return;
+
+    this.modalTitle.innerText = 'Chỉnh sửa công việc';
+    this.taskIdInput.value = task.id;
+    this.taskTitleInput.value = task.title;
+    this.taskNoteInput.value = task.note || '';
+    this.taskDateInput.value = task.date;
+    this.taskStartInput.value = task.startTime || '';
+    this.taskEndInput.value = task.endTime || '';
+    this.taskCategoryInput.value = task.category || 'work';
+    this.taskPriorityInput.value = task.priority || 'medium';
+    this.taskStatusInput.value = task.status || 'pending';
+    this.taskRemindSwitch.checked = !!task.remind;
+    this.taskRemindTimeInput.value = task.remindTime || '15';
+
+    if (this.taskRemindTimeGroup) {
+      this.taskRemindTimeGroup.style.display = task.remind ? 'block' : 'none';
+    }
+
+    this.taskModal.show();
+  }
+
+  // Lưu công việc (Thêm mới hoặc Cập nhật) qua REST API
+  async saveTaskFromForm() {
+    const id = this.taskIdInput.value ? parseInt(this.taskIdInput.value, 10) : null;
+    const title = this.taskTitleInput.value.trim();
+    if (!title) return;
+
+    const taskPayload = {
+      title,
+      note: this.taskNoteInput.value.trim(),
+      date: this.taskDateInput.value || this.selectedDate,
+      start: this.taskStartInput.value,
+      end: this.taskEndInput.value,
+      category: this.taskCategoryInput.value,
+      priority: this.taskPriorityInput.value,
+      status: this.taskStatusInput.value,
+      remind: this.taskRemindSwitch.checked,
+      remindTimeMinutes: parseInt(this.taskRemindTimeInput.value, 10) || 15,
+    };
+
+    try {
+      let res;
+      if (id) {
+        // Cập nhật công việc hiện có (PUT)
+        res = await fetch(`/api/tasks/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(taskPayload),
+        });
+      } else {
+        // Tạo công việc mới (POST)
+        res = await fetch('/api/tasks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(taskPayload),
+        });
+      }
+
+      const data = await res.json();
+      if (data.success) {
+        this.taskModal.hide();
+        await this.fetchTasks();
+      } else {
+        alert(data.message || 'Lỗi khi lưu công việc');
+      }
+    } catch (err) {
+      alert('Lỗi kết nối máy chủ');
+    }
+  }
+
+  // Đổi trạng thái hoàn thành (Checkbox) qua API
+  async toggleTaskStatus(taskId) {
+    try {
+      const res = await fetch(`/api/tasks/${taskId}/toggle`, {
+        method: 'PATCH',
+      });
+      const data = await res.json();
+      if (data.success) {
+        await this.fetchTasks();
+      } else {
+        alert(data.message || 'Lỗi khi cập nhật trạng thái');
+      }
+    } catch (err) {
+      alert('Lỗi kết nối');
+    }
+  }
+
+  // Xóa công việc qua API
+  async deleteTask(taskId) {
+    const task = this.tasks.find((t) => t.id === taskId);
+    if (!task) return;
+
+    if (!confirm(`Bạn có chắc muốn xóa công việc "${task.title}"?`)) {
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/tasks/${taskId}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (data.success) {
+        await this.fetchTasks();
+      } else {
+        alert(data.message || 'Lỗi khi xóa công việc');
+      }
+    } catch (err) {
+      alert('Lỗi kết nối máy chủ');
+    }
+  }
+}
+
+// Khởi chạy App khi DOM sẵn sàng
+let app;
+document.addEventListener('DOMContentLoaded', () => {
+  app = new DailyPlanApp();
+  window.app = app;
+});
+
+// Xử lý Whitelist Emails (Quản trị viên)
+async function handleAddAllowedEmail(e) {
+  e.preventDefault();
+  const input = document.getElementById('newAllowedEmailInput');
+  const email = input.value.trim();
+  if (!email) return;
+
+  try {
+    const res = await fetch('/api/auth/allowed-emails', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    const data = await res.json();
+    if (data.success) {
+      input.value = '';
+      window.location.reload();
+    } else {
+      alert(data.message || 'Lỗi khi thêm email');
+    }
+  } catch (_err) {
+    alert('Lỗi kết nối máy chủ');
+  }
+}
+
+async function handleDeleteAllowedEmail(email) {
+  if (!confirm('Bạn có chắc muốn xóa email ' + email + ' khỏi danh sách cấp phép?')) {
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/auth/allowed-emails/' + encodeURIComponent(email), {
+      method: 'DELETE',
+    });
+    const data = await res.json();
+    if (data.success) {
+      window.location.reload();
+    } else {
+      alert(data.message || 'Lỗi khi xóa email');
+    }
+  } catch (_err) {
+    alert('Lỗi kết nối máy chủ');
+  }
+}

@@ -22,6 +22,34 @@ export const getScheduleById = async (id: number) => {
   });
 };
 
+export const getOrCreateScheduleForDate = async (userId: number, dateStr: string) => {
+  const targetDate = new Date(`${dateStr}T00:00:00.000Z`);
+  const nextDate = new Date(targetDate);
+  nextDate.setDate(nextDate.getDate() + 1);
+
+  let schedule = await prisma.schedule.findFirst({
+    where: {
+      user_id: userId,
+      datetime: {
+        gte: targetDate,
+        lt: nextDate,
+      },
+    },
+  });
+
+  if (!schedule) {
+    schedule = await prisma.schedule.create({
+      data: {
+        user_id: userId,
+        datetime: targetDate,
+        diary: "",
+      },
+    });
+  }
+
+  return schedule;
+};
+
 export const createNewSchedule = async (scheduleData: CreateScheduleDTO) => {
   return await prisma.schedule.create({
     data: {

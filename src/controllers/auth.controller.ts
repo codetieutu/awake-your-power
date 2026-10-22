@@ -11,9 +11,9 @@ import {
 } from "../services/auth.service.js";
 import { successResponse, errorResponse } from "../utils/response.js";
 
-// 1. Hiển thị trang đăng nhập (EJS)
+// 1. Display login page (EJS)
 export const renderLoginPage = (req: Request, res: Response) => {
-  // Nếu đã đăng nhập trước đó thì chuyển hướng về trang chủ
+  // if user is already logged in, redirect to home page
   if (req.cookies?.auth_token) {
     return res.redirect("/");
   }
@@ -36,9 +36,9 @@ export const redirectToGoogle = (_req: Request, res: Response) => {
   if (!url) {
     return res.redirect(
       "/login?error=" +
-        encodeURIComponent(
-          "Hệ thống chưa được cấu hình GOOGLE_CLIENT_ID trong file .env. Vui lòng cấu hình để tiếp tục."
-        )
+      encodeURIComponent(
+        "Hệ thống chưa được cấu hình GOOGLE_CLIENT_ID trong file .env. Vui lòng cấu hình để tiếp tục."
+      )
     );
   }
   return res.redirect(url);

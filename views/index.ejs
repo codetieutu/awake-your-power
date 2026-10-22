@@ -1,134 +1,405 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bảng điều khiển - Anh Em System</title>
+  <title>DailyPlan - Quản lý lịch làm việc cá nhân</title>
+
+  <!-- Google Font: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
-    body { min-height: 100vh; background: #0b0f19; color: #f8fafc; padding: 32px 20px; }
-    .container { max-width: 900px; margin: 0 auto; }
-    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; padding-bottom: 20px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
-    .user-info { display: flex; align-items: center; gap: 14px; }
-    .avatar { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; border: 2px solid #3b82f6; }
-    .user-text h2 { font-size: 18px; font-weight: 700; }
-    .user-text p { font-size: 13px; color: #94a3b8; }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; text-transform: uppercase; }
-    .badge-active { background: rgba(34, 197, 94, 0.2); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.4); }
-    .btn-logout { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); padding: 8px 16px; border-radius: 8px; text-decoration: none; font-size: 13px; font-weight: 600; transition: all 0.2s; }
-    .btn-logout:hover { background: rgba(239, 68, 68, 0.25); }
 
-    .card { background: #131b2e; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; padding: 24px; margin-bottom: 24px; }
-    .card h3 { font-size: 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
-    
-    .whitelist-form { display: flex; gap: 10px; margin-bottom: 20px; }
-    .whitelist-form input { flex: 1; padding: 10px 14px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: white; font-size: 14px; }
-    .whitelist-form input:focus { outline: none; border-color: #3b82f6; }
-    .whitelist-form button { background: #3b82f6; color: white; border: none; padding: 10px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; }
-    .whitelist-form button:hover { background: #2563eb; }
+  <!-- Bootstrap 5 CSS & Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
-    .email-list { list-style: none; }
-    .email-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; background: rgba(255, 255, 255, 0.03); border-radius: 8px; margin-bottom: 8px; font-size: 14px; }
-    .btn-del { color: #f87171; background: none; border: none; cursor: pointer; font-size: 13px; }
-    .btn-del:hover { text-decoration: underline; }
-  </style>
+  <!-- Custom DailyPlan CSS -->
+  <link rel="stylesheet" href="/css/dailyplan.css">
 </head>
+
 <body>
-  <div class="container">
-    <header>
-      <div class="user-info">
-        <% if (user.avatar_url) { %>
-          <img src="<%= user.avatar_url %>" alt="Avatar" class="avatar">
-        <% } else { %>
-          <div class="avatar" style="background:#3b82f6; display:flex; align-items:center; justify-content:center; font-weight:700;">
-            <%= user.name ? user.name.charAt(0).toUpperCase() : 'U' %>
+  <div class="app-wrapper">
+    <!-- Lớp phủ mờ khi mở Menu trên Mobile -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- ==================== THANH ĐIỀU HƯỚNG BÊN TRÁI (SIDEBAR) ==================== -->
+    <aside class="app-sidebar" id="appSidebar">
+      <div class="sidebar-header">
+        <a href="/" class="brand-link">
+          <div class="brand-icon">
+            <i class="bi bi-calendar-check-fill"></i>
           </div>
-        <% } %>
-        <div class="user-text">
-          <h2><%= user.name %> <span class="badge badge-active"><%= user.status %></span></h2>
-          <p><%= user.email %> • Vai trò: <%= user.role %></p>
+          <span class="brand-text">DailyPlan</span>
+        </a>
+        <button class="sidebar-toggle-btn d-none d-lg-flex" id="sidebarToggleBtn" title="Thu gọn / Mở rộng thanh điều hướng">
+          <i class="bi bi-layout-sidebar-inset"></i>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-title">Kế hoạch</div>
+        <a href="#" class="sidebar-nav-link" data-nav="dashboard">
+          <i class="bi bi-grid-1x2"></i>
+          <span>Tổng quan</span>
+        </a>
+        <a href="#" class="sidebar-nav-link active" data-nav="today">
+          <i class="bi bi-calendar-event"></i>
+          <span>Lịch hôm nay</span>
+          <span class="badge-counter" id="badgeTodayCount">0</span>
+        </a>
+        <a href="#" class="sidebar-nav-link" data-nav="all-tasks">
+          <i class="bi bi-list-task"></i>
+          <span>Tất cả công việc</span>
+          <span class="badge-counter" id="badgeAllCount">0</span>
+        </a>
+        <a href="#" class="sidebar-nav-link" data-nav="completed">
+          <i class="bi bi-check2-circle"></i>
+          <span>Đã hoàn thành</span>
+          <span class="badge-counter" id="badgeCompletedCount">0</span>
+        </a>
+
+        <div class="nav-section-title mt-3">Hệ thống</div>
+        <a href="#whitelistModal" class="sidebar-nav-link" data-bs-toggle="modal">
+          <i class="bi bi-shield-lock"></i>
+          <span>Cấp phép Whitelist</span>
+          <% if (allowedEmails && allowedEmails.length > 0) { %>
+            <span class="badge-counter"><%= allowedEmails.length %></span>
+          <% } %>
+        </a>
+      </nav>
+
+      <!-- Sidebar Footer (Thông tin tài khoản & Đăng xuất) -->
+      <div class="sidebar-footer">
+        <div class="user-profile-widget">
+          <% if (user.avatar_url) { %>
+            <img src="<%= user.avatar_url %>" alt="Avatar" class="user-avatar-sm">
+          <% } else { %>
+            <div class="user-avatar-initials">
+              <%= user.name ? user.name.charAt(0).toUpperCase() : 'U' %>
+            </div>
+          <% } %>
+          <div class="user-meta">
+            <div class="user-name"><%= user.name %></div>
+            <span class="user-role-badge">
+              <i class="bi bi-patch-check-fill"></i> <%= user.role.toUpperCase() %>
+            </span>
+          </div>
+          <a href="/logout" class="btn btn-sm btn-outline-danger border-0 p-1" title="Đăng xuất">
+            <i class="bi bi-box-arrow-right fs-5"></i>
+          </a>
         </div>
       </div>
-      <a href="/logout" class="btn-logout">Đăng xuất</a>
-    </header>
+    </aside>
 
-    <!-- Quản lý cấp phép Email trước khi đăng nhập -->
-    <div class="card">
-      <h3>
-        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" y1="8" x2="19" y2="14"></line><line x1="22" y1="11" x2="16" y2="11"></line></svg>
-        Quản lý danh sách email được phép đăng nhập (Whitelist)
-      </h3>
-      <p style="font-size: 13px; color: #94a3b8; margin-bottom: 16px;">
-        Thêm trước email Google vào đây. Khi người dùng dùng email này đăng nhập qua Google, tài khoản sẽ được kích hoạt với trạng thái <strong>active</strong>. Nếu người dùng đăng nhập bằng email chưa có trong danh sách, tài khoản sẽ bị tự động khóa (<strong>banned</strong>).
-      </p>
+    <!-- ==================== KHU VỰC NỘI DUNG CHÍNH (MAIN CONTENT) ==================== -->
+    <main class="app-main">
+      <!-- Header thanh trên cùng -->
+      <header class="main-header">
+        <div class="d-flex align-items-center gap-3">
+          <!-- Nút toggle sidebar trên Mobile -->
+          <button class="btn btn-light d-lg-none border p-2" id="btnMobileMenu">
+            <i class="bi bi-list fs-5"></i>
+          </button>
 
-      <form class="whitelist-form" onsubmit="handleAddEmail(event)">
-        <input type="email" id="emailInput" placeholder="Nhập địa chỉ email Google cần cấp phép..." required>
-        <button type="submit">Thêm email</button>
-      </form>
+          <div class="header-greeting">
+            <h1>Xin chào, <%= user.name %> 👋</h1>
+            <div class="header-date-str" id="headerDateText">
+              <i class="bi bi-calendar3 me-1"></i> Đang tải...
+            </div>
+          </div>
+        </div>
 
-      <div id="emailListContainer">
-        <ul class="email-list" id="emailList">
-          <% if (allowedEmails && allowedEmails.length > 0) { %>
-            <% allowedEmails.forEach(item => { %>
-              <li class="email-item">
-                <span><%= item.email %> <small style="color:#64748b; margin-left:8px;"><%= new Date(item.createdAt).toLocaleString('vi-VN') %></small></span>
-                <button class="btn-del" onclick="handleDeleteEmail('<%= item.email %>')">Xóa</button>
-              </li>
-            <% }) %>
-          <% } else { %>
-            <p style="color:#64748b; font-size:13px;" id="emptyMsg">Chưa có email nào trong danh sách cấp phép.</p>
-          <% } %>
-        </ul>
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+          <!-- Điều hướng mốc ngày (Date Navigator) -->
+          <div class="date-navigator">
+            <button class="date-nav-btn" id="btnPrevDay" title="Ngày hôm trước">
+              <i class="bi bi-chevron-left"></i>
+            </button>
+            <input type="date" class="date-picker-input" id="selectedDateInput">
+            <button class="date-nav-btn" id="btnNextDay" title="Ngày kế tiếp">
+              <i class="bi bi-chevron-right"></i>
+            </button>
+            <button class="btn-today" id="btnToday">Hôm nay</button>
+          </div>
+
+          <!-- Nút thêm công việc nổi bật -->
+          <button class="btn-add-task" onclick="app.openAddModal()">
+            <i class="bi bi-plus-lg fs-6"></i>
+            <span>Thêm công việc</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- ==================== THẺ THỐNG KÊ (STATS CARDS) ==================== -->
+      <section class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon total">
+            <i class="bi bi-list-check"></i>
+          </div>
+          <div class="stat-details">
+            <div class="stat-label">Tổng công việc</div>
+            <div class="stat-value" id="statTotalTasks">0</div>
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-icon completed">
+            <i class="bi bi-check-circle"></i>
+          </div>
+          <div class="stat-details">
+            <div class="stat-label">Đã hoàn thành</div>
+            <div class="stat-value text-success" id="statCompletedTasks">0</div>
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-icon pending">
+            <i class="bi bi-hourglass-split"></i>
+          </div>
+          <div class="stat-details">
+            <div class="stat-label">Chờ thực hiện</div>
+            <div class="stat-value text-warning" id="statPendingTasks">0</div>
+          </div>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-icon rate">
+            <i class="bi bi-graph-up-arrow"></i>
+          </div>
+          <div class="stat-details">
+            <div class="stat-label">Tỷ lệ hoàn thành</div>
+            <div class="stat-value text-primary" id="statCompletionRate">0%</div>
+            <div class="stat-progress">
+              <div class="stat-progress-bar" id="statProgressBar" style="width: 0%;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== KHU VỰC LỌC & TÌM KIẾM (FILTER BAR) ==================== -->
+      <section class="filter-card">
+        <!-- Ô tìm kiếm realtime -->
+        <div class="search-box">
+          <i class="bi bi-search"></i>
+          <input type="text" class="search-input" id="searchTaskInput" placeholder="Tìm kiếm công việc theo tiêu đề hoặc ghi chú...">
+        </div>
+
+        <!-- Nhóm bộ lọc -->
+        <div class="filters-group">
+          <!-- Lọc danh mục -->
+          <select class="filter-select" id="filterCategorySelect">
+            <option value="all">Tất cả danh mục</option>
+            <option value="work">💼 Công việc</option>
+            <option value="study">📚 Học tập</option>
+            <option value="personal">👤 Cá nhân</option>
+            <option value="relax">☕ Nghỉ ngơi</option>
+          </select>
+
+          <!-- Lọc mức độ ưu tiên -->
+          <select class="filter-select" id="filterPrioritySelect">
+            <option value="all">Tất cả mức ưu tiên</option>
+            <option value="high">🔴 Ưu tiên Cao</option>
+            <option value="medium">🟡 Ưu tiên Trung bình</option>
+            <option value="low">🟢 Ưu tiên Thấp</option>
+          </select>
+
+          <!-- Phân loại tab trạng thái -->
+          <div class="tab-pills">
+            <button class="tab-pill-btn active" data-tab="all">Tất cả</button>
+            <button class="tab-pill-btn" data-tab="uncompleted">Chưa xong</button>
+            <button class="tab-pill-btn" data-tab="completed">Đã xong</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== KHU VỰC LỊCH LÀM VIỆC (TIMELINE VIEW) ==================== -->
+      <section class="timeline-section">
+        <div class="timeline-section-title">
+          <h2>
+            <i class="bi bi-clock-history text-primary"></i>
+            Trình tự công việc trong ngày
+          </h2>
+        </div>
+
+        <!-- Danh sách thẻ công việc theo dòng thời gian -->
+        <div class="timeline-container" id="taskListContainer">
+          <!-- Được render tự động bằng dailyplan.js -->
+        </div>
+
+        <!-- Trạng thái trống khi không có công việc nào -->
+        <div class="empty-state" id="emptyState" style="display: none;">
+          <div class="empty-state-icon">
+            <i class="bi bi-calendar2-plus"></i>
+          </div>
+          <h3>Chưa có lịch trình cho ngày này</h3>
+          <p>Hãy bắt đầu lập kế hoạch để có một ngày làm việc tràn đầy năng lượng và hiệu quả.</p>
+          <button class="btn btn-primary px-4 py-2 rounded-3" onclick="app.openAddModal()">
+            <i class="bi bi-plus-lg me-1"></i> Thêm công việc đầu tiên
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== MODAL THÊM & CHỈNH SỬA CÔNG VIỆC ==================== -->
+  <div class="modal fade" id="taskModal" tabindex="-1" aria-labelledby="taskModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form id="taskForm">
+          <input type="hidden" id="taskId">
+
+          <div class="modal-header">
+            <h5 class="modal-title" id="taskModalTitle">Thêm công việc mới</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+
+          <div class="modal-body">
+            <!-- Tên công việc -->
+            <div class="mb-3">
+              <label for="taskTitle" class="form-label">Tên công việc <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="taskTitle" placeholder="Ví dụ: Họp bàn giao tính năng mới..." required>
+            </div>
+
+            <!-- Mô tả chi tiết -->
+            <div class="mb-3">
+              <label for="taskNote" class="form-label">Mô tả chi tiết</label>
+              <textarea class="form-control" id="taskNote" rows="2" placeholder="Ghi chú nội dung, tài liệu cần chuẩn bị..."></textarea>
+            </div>
+
+            <!-- Ngày & Giờ -->
+            <div class="row g-2 mb-3">
+              <div class="col-12 col-md-4">
+                <label for="taskDate" class="form-label">Ngày thực hiện</label>
+                <input type="date" class="form-control" id="taskDate" required>
+              </div>
+              <div class="col-6 col-md-4">
+                <label for="taskStart" class="form-label">Giờ bắt đầu</label>
+                <input type="time" class="form-control" id="taskStart" required>
+              </div>
+              <div class="col-6 col-md-4">
+                <label for="taskEnd" class="form-label">Giờ kết thúc</label>
+                <input type="time" class="form-control" id="taskEnd" required>
+              </div>
+            </div>
+
+            <!-- Phân loại & Mức độ ưu tiên -->
+            <div class="row g-2 mb-3">
+              <div class="col-12 col-md-4">
+                <label for="taskCategory" class="form-label">Danh mục</label>
+                <select class="form-select" id="taskCategory">
+                  <option value="work">💼 Công việc</option>
+                  <option value="study">📚 Học tập</option>
+                  <option value="personal">👤 Cá nhân</option>
+                  <option value="relax">☕ Nghỉ ngơi</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-4">
+                <label for="taskPriority" class="form-label">Mức độ ưu tiên</label>
+                <select class="form-select" id="taskPriority">
+                  <option value="high">🔴 Cao</option>
+                  <option value="medium" selected>🟡 Trung bình</option>
+                  <option value="low">🟢 Thấp</option>
+                </select>
+              </div>
+              <div class="col-6 col-md-4">
+                <label for="taskStatus" class="form-label">Trạng thái</label>
+                <select class="form-select" id="taskStatus">
+                  <option value="pending" selected>Chờ xử lý</option>
+                  <option value="happening">Đang diễn ra</option>
+                  <option value="completed">Đã hoàn thành</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Thiết lập nhắc nhở -->
+            <div class="card p-3 bg-light border-0 rounded-3 mb-2">
+              <div class="form-check form-switch mb-2">
+                <input class="form-check-input" type="checkbox" id="taskRemindSwitch">
+                <label class="form-check-label fw-semibold text-secondary" for="taskRemindSwitch">
+                  Bật nhắc nhở trước khi bắt đầu
+                </label>
+              </div>
+              <div id="taskRemindTimeGroup" style="display: none;">
+                <label for="taskRemindTime" class="form-label text-muted small">Thời điểm gửi nhắc nhở:</label>
+                <select class="form-select form-select-sm" id="taskRemindTime">
+                  <option value="5">Trước 5 phút</option>
+                  <option value="10">Trước 10 phút</option>
+                  <option value="15" selected>Trước 15 phút</option>
+                  <option value="30">Trước 30 phút</option>
+                  <option value="60">Trước 1 giờ</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-light rounded-3 px-3" data-bs-dismiss="modal">Hủy</button>
+            <button type="submit" class="btn btn-primary rounded-3 px-4">Lưu công việc</button>
+          </div>
+        </form>
       </div>
     </div>
   </div>
 
-  <script>
-    async function handleAddEmail(e) {
-      e.preventDefault();
-      const input = document.getElementById('emailInput');
-      const email = input.value.trim();
-      if (!email) return;
+  <!-- ==================== MODAL QUẢN LÝ WHITELIST EMAIL ==================== -->
+  <div class="modal fade" id="whitelistModal" tabindex="-1" aria-labelledby="whitelistModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="whitelistModalLabel">
+            <i class="bi bi-shield-check text-primary me-2"></i>
+            Quản lý Whitelist Email
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p class="text-muted small mb-3">
+            Chỉ những email Google có trong danh sách này mới được cấp quyền đăng nhập (trạng thái <strong>active</strong>). Các email chưa cấp phép sẽ bị tự động khóa (<strong>banned</strong>).
+          </p>
 
-      try {
-        const res = await fetch('/api/auth/allowed-emails', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email })
-        });
-        const data = await res.json();
-        if (data.success) {
-          input.value = '';
-          window.location.reload();
-        } else {
-          alert(data.message || 'Lỗi khi thêm email');
-        }
-      } catch (err) {
-        alert('Lỗi kết nối máy chủ');
-      }
-    }
+          <!-- Form thêm Email Whitelist -->
+          <form class="d-flex gap-2 mb-3" onsubmit="handleAddAllowedEmail(event)">
+            <input type="email" class="form-control" id="newAllowedEmailInput" placeholder="Nhập địa chỉ email Google cần cấp phép..." required>
+            <button type="submit" class="btn btn-primary flex-shrink-0">Thêm</button>
+          </form>
 
-    async function handleDeleteEmail(email) {
-      if (!confirm('Bạn có chắc muốn xóa email ' + email + ' khỏi danh sách cấp phép?')) return;
-      try {
-        const res = await fetch('/api/auth/allowed-emails/' + encodeURIComponent(email), {
-          method: 'DELETE'
-        });
-        const data = await res.json();
-        if (data.success) {
-          window.location.reload();
-        } else {
-          alert(data.message || 'Lỗi khi xóa email');
-        }
-      } catch (err) {
-        alert('Lỗi kết nối');
-      }
-    }
-  </script>
+          <!-- Danh sách Email đã cấp phép -->
+          <ul class="list-group list-group-flush rounded-3 border">
+            <% if (allowedEmails && allowedEmails.length > 0) { %>
+              <% allowedEmails.forEach(item => { %>
+                <li class="list-group-item d-flex justify-content-between align-items-center py-2 px-3">
+                  <div>
+                    <span class="fw-semibold text-dark"><%= item.email %></span>
+                    <div class="text-muted" style="font-size: 0.75rem;">
+                      <%= new Date(item.createdAt).toLocaleString('vi-VN') %>
+                    </div>
+                  </div>
+                  <button class="btn btn-sm btn-outline-danger border-0" onclick="handleDeleteAllowedEmail('<%= item.email %>')" title="Xóa email">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </li>
+              <% }) %>
+            <% } else { %>
+              <li class="list-group-item text-center text-muted py-3">
+                Chưa có email nào trong danh sách cấp phép.
+              </li>
+            <% } %>
+          </ul>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Đóng</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bootstrap 5 Bundle JS CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <!-- Custom DailyPlan JS -->
+  <script src="/js/dailyplan.js"></script>
 </body>
-</html>
 
+</html>

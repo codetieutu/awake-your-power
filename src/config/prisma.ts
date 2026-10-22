@@ -1,3 +1,4 @@
+// define prisma client with mariadb adapter
 import { PrismaClient } from "../generated/prisma/client.js";
 import { PrismaMariaDb } from "@prisma/adapter-mariadb";
 import dotenv from "dotenv";
