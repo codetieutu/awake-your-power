@@ -634,3 +634,27 @@ async function handleDeleteAllowedEmail(email) {
     alert('Lỗi kết nối máy chủ');
   }
 }
+
+// Cập nhật Telegram Chat ID cho tài khoản người dùng
+async function handleSaveTelegramChatId(e) {
+  e.preventDefault();
+  const input = document.getElementById('telegramChatIdInput');
+  const telegramChatId = input ? input.value.trim() : '';
+
+  try {
+    const res = await fetch('/api/users/telegram-chat-id', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ telegramChatId }),
+    });
+    const data = await res.json();
+    if (data.success) {
+      alert('Cập nhật Telegram Chat ID thành công!');
+      window.location.reload();
+    } else {
+      alert(data.message || 'Lỗi khi cập nhật Telegram Chat ID');
+    }
+  } catch (_err) {
+    alert('Lỗi kết nối máy chủ');
+  }
+}

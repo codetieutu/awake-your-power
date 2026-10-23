@@ -44,17 +44,18 @@ enum Category {
 }
 
 model User {
-  id         Int        @id @default(autoincrement())
-  email      String     @unique
-  google_id  String?    @unique @map("google_id")
-  name       String
-  avatar_url String?    @map("avatar_url")
-  role       Role       @default(user)
-  status     UserStatus @default(active)
-  createdAt  DateTime   @default(now()) @map("created_at")
-  updatedAt  DateTime   @updatedAt @map("updated_at")
+  id               Int        @id @default(autoincrement())
+  email            String     @unique
+  google_id        String?    @unique @map("google_id")
+  name             String
+  avatar_url       String?    @map("avatar_url")
+  telegram_chat_id String?    @map("telegram_chat_id")
+  role             Role       @default(user)
+  status           UserStatus @default(active)
+  createdAt        DateTime   @default(now()) @map("created_at")
+  updatedAt        DateTime   @updatedAt @map("updated_at")
 
-  schedules  Schedule[]
+  schedules        Schedule[]
 
   @@map("users")
 }

@@ -1,6 +1,7 @@
 import prisma from "../config/prisma.js";
 import { CreateTaskDTO, UpdateTaskDTO } from "../types/task.types.js";
 import { getOrCreateScheduleForDate } from "./schedule.service.js";
+import { notifyTaskScheduleChanged } from "./telegram.service.js";
 
 /**
  * Tạo đối tượng Date an toàn từ ngày YYYY-MM-DD và giờ HH:mm
@@ -101,7 +102,7 @@ export const createNewTask = async (userId: number, taskData: CreateTaskDTO) => 
     remindTime = new Date(taskData.remind_time);
   }
 
-  return await prisma.task.create({
+  const newTask = await prisma.task.create({
     data: {
       schedule_id: scheduleId,
       title: taskData.title,
@@ -115,6 +116,11 @@ export const createNewTask = async (userId: number, taskData: CreateTaskDTO) => 
       remind_sent: false,
     },
   });
+
+  // Thông báo tới Dynamic Scheduler cập nhật lại Timer
+  notifyTaskScheduleChanged();
+
+  return newTask;
 };
 
 export const updateExistingTask = async (
@@ -149,7 +155,7 @@ export const updateExistingTask = async (
     resetRemindSent = true;
   }
 
-  return await prisma.task.update({
+  const updatedTask = await prisma.task.update({
     where: { id },
     data: {
       ...(updateData.title && { title: updateData.title }),
@@ -165,6 +171,11 @@ export const updateExistingTask = async (
       ...(resetRemindSent ? { remind_sent: false } : {}),
     },
   });
+
+  // Thông báo tới Dynamic Scheduler cập nhật lại Timer
+  notifyTaskScheduleChanged();
+
+  return updatedTask;
 };
 
 export const toggleTaskCompletion = async (id: number, userId: number) => {
@@ -174,12 +185,17 @@ export const toggleTaskCompletion = async (id: number, userId: number) => {
   }
 
   const newStatus = existing.status === "completed" ? "pending" : "completed";
-  return await prisma.task.update({
+  const updated = await prisma.task.update({
     where: { id },
     data: {
       status: newStatus,
     },
   });
+
+  // Thông báo tới Dynamic Scheduler cập nhật lại Timer
+  notifyTaskScheduleChanged();
+
+  return updated;
 };
 
 export const deleteExistingTask = async (id: number, userId: number) => {
@@ -188,7 +204,12 @@ export const deleteExistingTask = async (id: number, userId: number) => {
     throw new Error("Không tìm thấy công việc hoặc bạn không có quyền xóa công việc này");
   }
 
-  return await prisma.task.delete({
+  const deleted = await prisma.task.delete({
     where: { id },
   });
+
+  // Thông báo tới Dynamic Scheduler cập nhật lại Timer
+  notifyTaskScheduleChanged();
+
+  return deleted;
 };

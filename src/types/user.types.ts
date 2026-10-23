@@ -7,6 +7,7 @@ export interface User {
   google_id?: string | null;
   name: string;
   avatar_url?: string | null;
+  telegram_chat_id?: string | null;
   role: UserRole;
   status: UserStatus;
   createdAt: Date;
@@ -24,6 +25,7 @@ export type CreateUserDTO = {
   name: string;
   google_id?: string | null;
   avatar_url?: string | null;
+  telegram_chat_id?: string | null;
   role?: UserRole;
   status?: UserStatus;
 };
