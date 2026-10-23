@@ -240,13 +240,17 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px;
-  border-radius: 10px;
-  transition: background 0.15s;
+  padding: 8px 10px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  border: 1px solid transparent;
 }
 
 .user-profile-widget:hover {
-  background: #f8fafc;
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
 }
 
 .user-avatar-sm {

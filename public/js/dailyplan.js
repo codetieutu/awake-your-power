@@ -590,52 +590,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.app = app;
 });
 
-// Xử lý Whitelist Emails (Quản trị viên)
-async function handleAddAllowedEmail(e) {
-  e.preventDefault();
-  const input = document.getElementById('newAllowedEmailInput');
-  const email = input.value.trim();
-  if (!email) return;
-
-  try {
-    const res = await fetch('/api/auth/allowed-emails', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
-    });
-    const data = await res.json();
-    if (data.success) {
-      input.value = '';
-      window.location.reload();
-    } else {
-      alert(data.message || 'Lỗi khi thêm email');
-    }
-  } catch (_err) {
-    alert('Lỗi kết nối máy chủ');
-  }
-}
-
-async function handleDeleteAllowedEmail(email) {
-  if (!confirm('Bạn có chắc muốn xóa email ' + email + ' khỏi danh sách cấp phép?')) {
-    return;
-  }
-
-  try {
-    const res = await fetch('/api/auth/allowed-emails/' + encodeURIComponent(email), {
-      method: 'DELETE',
-    });
-    const data = await res.json();
-    if (data.success) {
-      window.location.reload();
-    } else {
-      alert(data.message || 'Lỗi khi xóa email');
-    }
-  } catch (_err) {
-    alert('Lỗi kết nối máy chủ');
-  }
-}
-
-// Cập nhật Telegram Chat ID cho tài khoản người dùng
+// Cập nhật Telegram Chat ID cho tài khoản người dùng (từ Modal Profile)
 async function handleSaveTelegramChatId(e) {
   e.preventDefault();
   const input = document.getElementById('telegramChatIdInput');
