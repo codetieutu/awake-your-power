@@ -1,2 +1,0 @@
-bản update 1.1.0: chỉnh sửa cơ chế nhắc nhở từ việc quét mỗi giây sang dùng setTimeOut:
-- tìm kiếm task cần nhắc nhở gần nhất, đặt setTimeOut, sau khi nhắc nhở xong thì tiếp tục tìm kiếm task gần nhất tiếp theo
