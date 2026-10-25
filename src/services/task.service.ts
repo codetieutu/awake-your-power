@@ -1,3 +1,4 @@
+import { updateExistingTask } from './task.service';
 import prisma from "../config/prisma.js";
 import { CreateTaskDTO, UpdateTaskDTO } from "../types/task.types.js";
 import { getOrCreateScheduleForDate } from "./schedule.service.js";
@@ -204,8 +205,9 @@ export const deleteExistingTask = async (id: number, userId: number) => {
     throw new Error("Không tìm thấy công việc hoặc bạn không có quyền xóa công việc này");
   }
 
-  const deleted = await prisma.task.delete({
+  const deleted = await prisma.task.update({
     where: { id },
+    data: { status: "deleted" },
   });
 
   // Thông báo tới Dynamic Scheduler cập nhật lại Timer
