@@ -24,6 +24,7 @@ export const getAllTasks = async (userId: number, dateStr?: string, scheduleId?:
     return await prisma.task.findMany({
       where: {
         schedule_id: scheduleId,
+        status: { not: "deleted" },
         schedule: {
           user_id: userId,
         },
@@ -41,6 +42,7 @@ export const getAllTasks = async (userId: number, dateStr?: string, scheduleId?:
 
     return await prisma.task.findMany({
       where: {
+        status: { not: "deleted" },
         schedule: {
           user_id: userId,
           datetime: {
@@ -58,6 +60,7 @@ export const getAllTasks = async (userId: number, dateStr?: string, scheduleId?:
   // Lấy tất cả các task của người dùng
   return await prisma.task.findMany({
     where: {
+      status: { not: "deleted" },
       schedule: {
         user_id: userId,
       },
