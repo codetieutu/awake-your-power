@@ -35,7 +35,6 @@ export const requireAuth = (req: AuthenticatedRequest, res: Response, next: Next
       }
       return res.status(403).json({ success: false, message: "Tài khoản bị khóa" });
     }
-
     req.user = decoded;
     next();
   } catch (err) {

@@ -1,6 +1,22 @@
+V1.3.0:
+ - Tách hoàn toàn hồ sơ cá nhân thành trang riêng biệt (/profile) thay vì modal trong index
+ - Xây dựng trang giao diện Profile độc lập, đồng bộ với phong cách thiết kế DailyPlan
+ - Bổ sung các chức năng chỉnh sửa thông tin cá nhân:
+  + Chỉnh sửa họ và tên hiển thị (name)
+  + Cập nhật đường dẫn ảnh đại diện (avatar_url) kèm tính năng Live Preview (xem trước trực tiếp) và bộ sưu tập avatar mẫu gợi ý
+  + Tùy chọn khôi phục ảnh gốc hoặc xóa link ảnh để sử dụng avatar chữ cái mặc định
+ - Cải tiến cài đặt Telegram Chat ID:
+  + Lưu và cập nhật Telegram Chat ID
+  + Thêm tính năng gửi tin nhắn thử nghiệm (Test Notification) qua Telegram Bot trực tiếp trên giao diện
+ - Điều hướng người dùng mượt mà:
+  + Thêm mục "Hồ sơ cá nhân" vào Sidebar điều hướng
+  + Widget thông tin tài khoản ở chân Sidebar chuyển hướng trực tiếp đến trang Profile
+  + Loại bỏ modal profile cũ trong trang index.ejs
+
 V1.2.0:
  - Thêm trang profile
   + Mới chỉ modal chưa phải trang riêng
   + Chưa chỉnh sửa được thông tin cá nhân, chỉ sửa được telegram chat id
  - Đưa phần telegram chat id vào trong profile
+ - Xóa chức năng thêm mail cho phép truy cập ở mọi người dùng
  - Xóa chức năng thêm mail cho phép truy cập ở mọi người dùng

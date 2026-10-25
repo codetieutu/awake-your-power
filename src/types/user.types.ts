@@ -31,3 +31,10 @@ export type CreateUserDTO = {
 };
 
 export type UpdateUserDTO = Partial<CreateUserDTO>;
+
+export interface UpdateProfileDTO {
+  name?: string;
+  avatar_url?: string | null;
+  telegram_chat_id?: string | null;
+}
+
