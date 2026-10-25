@@ -24,6 +24,7 @@ export const getAllTasks = async (userId: number, dateStr?: string, scheduleId?:
     return await prisma.task.findMany({
       where: {
         schedule_id: scheduleId,
+        status: { not: "deleted" },
         schedule: {
           user_id: userId,
         },
@@ -41,6 +42,7 @@ export const getAllTasks = async (userId: number, dateStr?: string, scheduleId?:
 
     return await prisma.task.findMany({
       where: {
+        status: { not: "deleted" },
         schedule: {
           user_id: userId,
           datetime: {
@@ -58,6 +60,7 @@ export const getAllTasks = async (userId: number, dateStr?: string, scheduleId?:
   // Lấy tất cả các task của người dùng
   return await prisma.task.findMany({
     where: {
+      status: { not: "deleted" },
       schedule: {
         user_id: userId,
       },
@@ -204,8 +207,13 @@ export const deleteExistingTask = async (id: number, userId: number) => {
     throw new Error("Không tìm thấy công việc hoặc bạn không có quyền xóa công việc này");
   }
 
-  const deleted = await prisma.task.delete({
+  if (existing.status === "deleted") {
+    throw new Error("Công việc đã bị xóa");
+  }
+
+  const deleted = await prisma.task.update({
     where: { id },
+    data: { status: "deleted" },
   });
 
   // Thông báo tới Dynamic Scheduler cập nhật lại Timer

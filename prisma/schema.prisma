@@ -28,6 +28,7 @@ enum TaskStatus {
   happening
   timeout
   completed
+  deleted
 }
 
 enum Priority {

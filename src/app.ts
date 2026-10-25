@@ -68,6 +68,40 @@ app.get("/", async (req: Request, res: Response) => {
   }
 });
 
+// Trang Hồ sơ cá nhân (Profile riêng biệt)
+app.get("/profile", async (req: Request, res: Response) => {
+  const token = req.cookies?.auth_token;
+  if (!token) {
+    return res.redirect("/login");
+  }
+
+  try {
+    const decoded = jwt.verify(token, config.jwtSecret) as any;
+    if (decoded.status === "banned") {
+      res.clearCookie("auth_token");
+      return res.redirect("/login?error=" + encodeURIComponent("Tài khoản của bạn đã bị khóa (banned)"));
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.id },
+    });
+
+    if (!user || user.status === "banned") {
+      res.clearCookie("auth_token");
+      return res.redirect(
+        "/login?error=" + encodeURIComponent("Tài khoản không tồn tại hoặc đã bị khóa (status: banned)")
+      );
+    }
+
+    return res.render("profile", {
+      user,
+    });
+  } catch (err) {
+    res.clearCookie("auth_token");
+    return res.redirect("/login");
+  }
+});
+
 // Gắn toàn bộ API vào tiền tố /api
 app.use("/api", apiRoutes);
 

@@ -47,7 +47,6 @@ export const sendTelegramMessage = async (
       return false;
     }
 
-    console.log(`[Telegram] Gửi thông báo thành công tới Chat ID: ${chatId}`);
     return true;
   } catch (error) {
     console.error("[Telegram] Lỗi kết nối đến Telegram API:", error);
