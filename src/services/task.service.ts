@@ -103,6 +103,8 @@ export const createNewTask = async (userId: number, taskData: CreateTaskDTO) => 
     remindTime = new Date(startDate.getTime() - minutesBefore * 60 * 1000);
   } else if (taskData.remind_time) {
     remindTime = new Date(taskData.remind_time);
+  } else {
+    remindTime = startDate;
   }
 
   const newTask = await prisma.task.create({

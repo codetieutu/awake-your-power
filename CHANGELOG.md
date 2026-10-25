@@ -1,3 +1,7 @@
+V1.3.1:
+ - Sửa đổi cơ chế nhắc nhở:
+  + Nếu không bật nhắc nhở thì vẫn được nhắc khi đến giờ bắt đầu
+  
 V1.3.0:
  - Tách hoàn toàn hồ sơ cá nhân thành trang riêng biệt (/profile) thay vì modal trong index
  - Xây dựng trang giao diện Profile độc lập, đồng bộ với phong cách thiết kế DailyPlan
@@ -12,6 +16,11 @@ V1.3.0:
   + Thêm mục "Hồ sơ cá nhân" vào Sidebar điều hướng
   + Widget thông tin tài khoản ở chân Sidebar chuyển hướng trực tiếp đến trang Profile
   + Loại bỏ modal profile cũ trong trang index.ejs
+
+V1.2.1:
+ - Chỉnh sửa chức năng xóa task:
+  + Thay vì xóa bản ghi thì thay đổi status thành "deleted" và khi truy vấn thì loại bỏ bản ghi có status = deleted
+
 
 V1.2.0:
  - Thêm trang profile
