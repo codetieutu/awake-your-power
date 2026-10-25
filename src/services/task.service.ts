@@ -1,4 +1,3 @@
-import { updateExistingTask } from './task.service';
 import prisma from "../config/prisma.js";
 import { CreateTaskDTO, UpdateTaskDTO } from "../types/task.types.js";
 import { getOrCreateScheduleForDate } from "./schedule.service.js";
@@ -203,6 +202,10 @@ export const deleteExistingTask = async (id: number, userId: number) => {
   const existing = await getTaskById(id, userId);
   if (!existing) {
     throw new Error("Không tìm thấy công việc hoặc bạn không có quyền xóa công việc này");
+  }
+
+  if (existing.status === "deleted") {
+    throw new Error("Công việc đã bị xóa");
   }
 
   const deleted = await prisma.task.update({
