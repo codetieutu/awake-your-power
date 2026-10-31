@@ -1,6 +1,17 @@
-export type TaskStatus = "pending" | "happening" | "timeout" | "completed";
+export type TaskStatus = "pending" | "happening" | "timeout" | "completed" | "deleted";
 export type TaskCategory = "work" | "study" | "personal" | "relax";
 export type TaskPriority = "low" | "medium" | "high";
+export type TaskType = "time_block" | "milestone" | "goal" | "project";
+
+export interface Subtask {
+  id: number;
+  task_id: number;
+  title: string;
+  is_completed: boolean;
+  order: number;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
 
 export interface Task {
   id: number;
@@ -10,12 +21,24 @@ export interface Task {
   category: TaskCategory;
   priority: TaskPriority;
   status: TaskStatus;
+  type: TaskType;
   start?: Date | null;
   end?: Date | null;
+  deadline?: Date | null;
   remind_time?: Date | null;
   remind_sent?: boolean;
-  created_at: Date;
-  updated_at: Date;
+  target_value?: number | null;
+  current_value?: number | null;
+  unit?: string | null;
+  subtasks?: Subtask[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface CreateSubtaskDTO {
+  title: string;
+  is_completed?: boolean;
+  order?: number;
 }
 
 export interface CreateTaskDTO {
@@ -26,11 +49,17 @@ export interface CreateTaskDTO {
   category?: TaskCategory;
   priority?: TaskPriority;
   status?: TaskStatus;
-  start?: string | Date;
-  end?: string | Date;
-  remind_time?: string | Date;
+  type?: TaskType;
+  start?: string | Date | null;
+  end?: string | Date | null;
+  deadline?: string | Date | null;
+  remind_time?: string | Date | null;
   remind?: boolean;
   remindTimeMinutes?: number;
+  target_value?: number | null;
+  current_value?: number | null;
+  unit?: string | null;
+  subtasks?: (string | CreateSubtaskDTO)[];
 }
 
 export type UpdateTaskDTO = Partial<CreateTaskDTO>;

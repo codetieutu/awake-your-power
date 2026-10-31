@@ -7,6 +7,8 @@ import {
   updateExistingTask,
   deleteExistingTask,
   toggleTaskCompletion,
+  incrementTaskTarget,
+  toggleSubtaskCompletion,
 } from "../services/task.service.js";
 import { CreateTaskDTO, UpdateTaskDTO } from "../types/task.types.js";
 import { AuthenticatedRequest } from "../middlewares/auth.middleware.js";
@@ -73,6 +75,29 @@ export const toggleTask = async (req: AuthenticatedRequest, res: Response, next:
     const id = parseParamId(req.params.id);
     const updated = await toggleTaskCompletion(id, userId);
     return successResponse(res, "Cập nhật trạng thái hoàn thành thành công", updated);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const changeTaskTarget = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+  try {
+    const userId = req.user?.id || 1;
+    const id = parseParamId(req.params.id);
+    const delta = typeof req.body?.delta === "number" ? req.body.delta : 1;
+    const updated = await incrementTaskTarget(id, userId, delta);
+    return successResponse(res, "Cập nhật tiến độ mục tiêu thành công", updated);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const toggleSubtask = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+  try {
+    const userId = req.user?.id || 1;
+    const subtaskId = parseParamId(req.params.subtaskId);
+    const result = await toggleSubtaskCompletion(subtaskId, userId);
+    return successResponse(res, "Cập nhật công việc con thành công", result);
   } catch (error) {
     next(error);
   }

@@ -44,6 +44,13 @@ enum Category {
   relax
 }
 
+enum TaskType {
+  time_block
+  milestone
+  goal
+  project
+}
+
 model User {
   id               Int        @id @default(autoincrement())
   email            String     @unique
@@ -84,21 +91,41 @@ model Schedule {
 }
 
 model Task {
-  id          Int        @id @default(autoincrement())
-  schedule_id Int        @map("schedule_id")
-  title       String
-  note        String?    @db.Text
-  category    Category   @default(work)
-  priority    Priority   @default(medium)
-  status      TaskStatus @default(pending)
-  start       DateTime?
-  end         DateTime?
-  remind_time DateTime?  @map("remind_time")
-  remind_sent Boolean    @default(false) @map("remind_sent")
-  createdAt   DateTime   @default(now()) @map("created_at")
-  updatedAt   DateTime   @updatedAt @map("updated_at")
+  id            Int        @id @default(autoincrement())
+  schedule_id   Int        @map("schedule_id")
+  title         String
+  note          String?    @db.Text
+  category      Category   @default(work)
+  priority      Priority   @default(medium)
+  status        TaskStatus @default(pending)
+  type          TaskType   @default(time_block)
+  start         DateTime?
+  end           DateTime?
+  deadline      DateTime?  @map("deadline")
+  remind_time   DateTime?  @map("remind_time")
+  remind_sent   Boolean    @default(false) @map("remind_sent")
+  target_value  Int?       @default(1) @map("target_value")
+  current_value Int?       @default(0) @map("current_value")
+  unit          String?    @map("unit")
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
 
-  schedule    Schedule   @relation(fields: [schedule_id], references: [id], onDelete: Cascade)
+  schedule      Schedule   @relation(fields: [schedule_id], references: [id], onDelete: Cascade)
+  subtasks      Subtask[]
 
   @@map("tasks")
+}
+
+model Subtask {
+  id           Int      @id @default(autoincrement())
+  task_id      Int      @map("task_id")
+  title        String
+  is_completed Boolean  @default(false) @map("is_completed")
+  order        Int      @default(0)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  task         Task     @relation(fields: [task_id], references: [id], onDelete: Cascade)
+
+  @@map("subtasks")
 }

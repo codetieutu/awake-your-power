@@ -83,8 +83,23 @@ export const formatTaskReminderMessage = (task: any, user: any): string => {
     return date.toLocaleDateString("vi-VN");
   };
 
-  const timeStr = `${formatTime(task.start)} - ${formatTime(task.end)}`;
-  const dateStr = formatDate(task.start || task.remind_time);
+  let timeInfo = `⏰ <b>Khung giờ:</b> ${formatTime(task.start)} - ${formatTime(task.end)}`;
+  if (task.type === "milestone") {
+    timeInfo = `⏰ <b>Thời điểm diễn ra:</b> ${formatTime(task.start)}`;
+  } else if (task.type === "goal") {
+    const unitText = task.unit ? ` ${task.unit}` : "";
+    timeInfo = `🎯 <b>Mục tiêu:</b> ${task.current_value || 0}/${task.target_value || 1}${unitText}`;
+    if (task.deadline) {
+      timeInfo += ` (Hạn chót: ${formatTime(task.deadline)})`;
+    }
+  } else if (task.type === "project") {
+    timeInfo = `📁 <b>Dự án:</b> Công việc tổng hợp`;
+    if (task.deadline) {
+      timeInfo += ` (Hạn chót: ${formatTime(task.deadline)})`;
+    }
+  }
+
+  const dateStr = formatDate(task.start || task.deadline || task.remind_time);
   const catText = categoryMap[task.category] || "💼 Công việc";
   const prioText = priorityMap[task.priority] || "🟡 Trung bình";
   const noteText = task.note ? task.note : "Không có ghi chú thêm.";
@@ -94,7 +109,7 @@ export const formatTaskReminderMessage = (task: any, user: any): string => {
 ━━━━━━━━━━━━━━━━━━━━
 📌 <b>Công việc:</b> ${task.title}
 📅 <b>Ngày:</b> ${dateStr}
-⏰ <b>Khung giờ:</b> ${timeStr}
+${timeInfo}
 🏷️ <b>Danh mục:</b> ${catText}
 🎯 <b>Độ ưu tiên:</b> ${prioText}
 📝 <b>Ghi chú:</b> ${noteText}
