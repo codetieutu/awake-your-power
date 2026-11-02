@@ -14,6 +14,8 @@ const __dirname = path.dirname(__filename);
 
 const app: Application = express();
 
+app.set('trust proxy', 1);
+
 // Cấu hình View Engine EJS
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "../views"));

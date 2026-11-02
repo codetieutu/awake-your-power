@@ -64,6 +64,7 @@ model User {
   updatedAt        DateTime   @updatedAt @map("updated_at")
 
   schedules        Schedule[]
+  permissions      UserPermission[]
 
   @@map("users")
 }
@@ -128,4 +129,31 @@ model Subtask {
   task         Task     @relation(fields: [task_id], references: [id], onDelete: Cascade)
 
   @@map("subtasks")
+}
+
+model Permission {
+  id          Int     @id @default(autoincrement())
+  code        String  @unique            // "task:update", "user:ban", ...
+  resource    String                     // "task", "schedule", "user"...
+  action      String                     // "read", "update", "delete"...
+  description String?
+
+  users       UserPermission[]
+
+  @@index([resource])
+  @@map("permissions")
+}
+
+model UserPermission {
+  user_id       Int        @map("user_id")
+  permission_id Int        @map("permission_id")
+  assigned_by   Int?       @map("assigned_by")
+  createdAt     DateTime   @default(now()) @map("created_at")
+
+  user          User       @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  permission    Permission @relation(fields: [permission_id], references: [id], onDelete: Cascade)
+
+  @@id([user_id, permission_id])
+  @@index([permission_id])
+  @@map("user_permissions")
 }
