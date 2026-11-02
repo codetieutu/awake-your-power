@@ -10,8 +10,12 @@
     "db:migrate": "prisma migrate dev",
     "db:push": "prisma db update",
     "db:generate": "prisma generate",
+    "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
     "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
   },
   "repository": "git+https://github.com/codetieutu/anh-em.git",
   "author": "code tieu tu",
