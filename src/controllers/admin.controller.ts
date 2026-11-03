@@ -118,7 +118,7 @@ export const toggleUserStatusApi = async (
   next: NextFunction
 ) => {
   try {
-    const targetUserId = parseInt(req.params.id, 10);
+    const targetUserId = parseInt(String(req.params.id), 10);
     const { status } = req.body;
 
     if (isNaN(targetUserId)) {
@@ -153,7 +153,7 @@ export const updateUserRoleApi = async (
   next: NextFunction
 ) => {
   try {
-    const targetUserId = parseInt(req.params.id, 10);
+    const targetUserId = parseInt(String(req.params.id), 10);
     const { role } = req.body;
 
     if (isNaN(targetUserId)) {
@@ -185,7 +185,7 @@ export const updateUserPermissionsApi = async (
   next: NextFunction
 ) => {
   try {
-    const targetUserId = parseInt(req.params.id, 10);
+    const targetUserId = parseInt(String(req.params.id), 10);
     const { permission_ids } = req.body;
 
     if (isNaN(targetUserId)) {
@@ -291,7 +291,7 @@ export const adminDeleteAllowedEmailApi = async (
     if (!email) {
       return errorResponse(res, "Vui lòng chỉ định email cần xóa", 400);
     }
-    await removeAllowedEmail(email);
+    await removeAllowedEmail(String(email));
     return successResponse(res, `Đã xóa email ${email} khỏi danh sách được phép`);
   } catch (error: any) {
     return errorResponse(res, error.message || "Lỗi khi xóa email", 400);
