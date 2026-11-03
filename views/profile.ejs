@@ -9,7 +9,8 @@
   <!-- Google Font: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
 
   <!-- Bootstrap 5 CSS & Icons -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
@@ -21,459 +22,477 @@
 </head>
 
 <body>
-  <%
-    const formatDateVN = (date) => {
-      if (!date) return 'Chưa cập nhật';
-      const d = new Date(date);
-      return d.toLocaleString('vi-VN', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-      });
+  <% const formatDateVN=(date)=> {
+    if (!date) return 'Chưa cập nhật';
+    const d = new Date(date);
+    return d.toLocaleString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+    });
     };
-  %>
+    %>
 
-  <div class="app-wrapper">
-    <!-- Lớp phủ mờ khi mở Menu trên Mobile -->
-    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+    <div class="app-wrapper">
+      <!-- Lớp phủ mờ khi mở Menu trên Mobile -->
+      <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
-    <!-- ==================== THANH ĐIỀU HƯỚNG BÊN TRÁI (SIDEBAR) ==================== -->
-    <aside class="app-sidebar" id="appSidebar">
-      <div class="sidebar-header">
-        <a href="/" class="brand-link">
-          <div class="brand-icon">
-            <i class="bi bi-calendar-check-fill"></i>
-          </div>
-          <span class="brand-text">DailyPlan</span>
-        </a>
-        <button class="sidebar-toggle-btn d-none d-lg-flex" id="sidebarToggleBtn" title="Thu gọn / Mở rộng thanh điều hướng">
-          <i class="bi bi-layout-sidebar-inset"></i>
-        </button>
-      </div>
+      <!-- ==================== THANH ĐIỀU HƯỚNG BÊN TRÁI (SIDEBAR) ==================== -->
+      <aside class="app-sidebar" id="appSidebar">
+        <div class="sidebar-header">
+          <a href="/" class="brand-link">
+            <div class="brand-icon">
+              <i class="bi bi-calendar-check-fill"></i>
+            </div>
+            <span class="brand-text">DailyPlan</span>
+          </a>
+          <button class="sidebar-toggle-btn d-none d-lg-flex" id="sidebarToggleBtn"
+            title="Thu gọn / Mở rộng thanh điều hướng">
+            <i class="bi bi-layout-sidebar-inset"></i>
+          </button>
+        </div>
 
-      <nav class="sidebar-nav">
-        <div class="nav-section-title">Kế hoạch</div>
-        <a href="/" class="sidebar-nav-link">
-          <i class="bi bi-grid-1x2"></i>
-          <span>Tổng quan</span>
-        </a>
-        <a href="/" class="sidebar-nav-link">
-          <i class="bi bi-calendar-event"></i>
-          <span>Lịch hôm nay</span>
-        </a>
-        <a href="/" class="sidebar-nav-link">
-          <i class="bi bi-list-task"></i>
-          <span>Tất cả công việc</span>
-        </a>
-        <a href="/" class="sidebar-nav-link">
-          <i class="bi bi-check2-circle"></i>
-          <span>Đã hoàn thành</span>
-        </a>
+        <nav class="sidebar-nav">
+          <div class="nav-section-title">Kế hoạch</div>
+          <a href="/" class="sidebar-nav-link">
+            <i class="bi bi-grid-1x2"></i>
+            <span>Tổng quan</span>
+          </a>
+          <a href="/" class="sidebar-nav-link">
+            <i class="bi bi-calendar-event"></i>
+            <span>Lịch hôm nay</span>
+          </a>
+          <a href="/" class="sidebar-nav-link">
+            <i class="bi bi-list-task"></i>
+            <span>Tất cả công việc</span>
+          </a>
+          <a href="/" class="sidebar-nav-link">
+            <i class="bi bi-check2-circle"></i>
+            <span>Đã hoàn thành</span>
+          </a>
 
-        <div class="nav-section-title">Tài khoản</div>
-        <a href="/profile" class="sidebar-nav-link active">
-          <i class="bi bi-person-circle"></i>
-          <span>Hồ sơ cá nhân</span>
-        </a>
-      </nav>
-
-      <!-- Sidebar Footer -->
-      <div class="sidebar-footer">
-        <a href="/profile" class="user-profile-widget text-decoration-none" title="Xem hồ sơ & Cài đặt">
-          <div id="sidebarAvatarContainer">
-            <% if (user.avatar_url) { %>
-              <img src="<%= user.avatar_url %>" alt="Avatar" class="user-avatar-sm">
-            <% } else { %>
-              <div class="user-avatar-initials">
-                <%= user.name ? user.name.charAt(0).toUpperCase() : 'U' %>
-              </div>
+          <div class="nav-section-title">Tài khoản</div>
+          <a href="/profile" class="sidebar-nav-link active">
+            <i class="bi bi-person-circle"></i>
+            <span>Hồ sơ cá nhân</span>
+          </a>
+          <% if (typeof hasAdminAccess !=='undefined' && hasAdminAccess) { %>
+            <a href="/admin" class="sidebar-nav-link text-primary fw-medium">
+              <i class="bi bi-shield-lock-fill text-primary"></i>
+              <span>Trang Quản trị</span>
+            </a>
             <% } %>
-          </div>
-          <div class="user-meta">
-            <div class="user-name"><%= user.name %></div>
-            <span class="user-role-badge">
-              <i class="bi bi-patch-check-fill"></i> <%= user.role.toUpperCase() %>
-            </span>
-          </div>
-          <i class="bi bi-gear-fill text-primary ms-auto fs-6" title="Đang xem Hồ sơ"></i>
-        </a>
-      </div>
-    </aside>
+        </nav>
 
-    <!-- ==================== KHU VỰC NỘI DUNG CHÍNH (MAIN CONTENT) ==================== -->
-    <main class="app-main">
-      <div class="profile-main-content">
-
-        <!-- ==================== HEADER TRANG PROFILE ==================== -->
-        <div class="profile-header-wrapper">
-          <div class="profile-breadcrumb">
-            <a href="/"><i class="bi bi-house-door me-1"></i> Trang chủ</a>
-            <i class="bi bi-chevron-right text-muted small"></i>
-            <span class="text-primary fw-medium">Hồ sơ cá nhân</span>
-          </div>
-
-          <div class="profile-title-row">
-            <div class="d-flex align-items-center gap-3">
-              <button class="btn btn-light d-lg-none border p-2" id="btnMobileMenu" title="Menu điều hướng">
-                <i class="bi bi-list fs-5"></i>
-              </button>
-              <div>
-                <h1>
-                  <i class="bi bi-person-vcard text-primary me-2"></i>
-                  Hồ sơ cá nhân & Cài đặt
-                </h1>
-                <div class="profile-subtitle">
-                  Quản lý thông tin cá nhân, cập nhật ảnh đại diện và kết nối Telegram nhắc nhở lịch trình
-                </div>
+        <!-- Sidebar Footer -->
+        <div class="sidebar-footer">
+          <a href="/profile" class="user-profile-widget text-decoration-none" title="Xem hồ sơ & Cài đặt">
+            <div id="sidebarAvatarContainer">
+              <% if (user.avatar_url) { %>
+                <img src="<%= user.avatar_url %>" alt="Avatar" class="user-avatar-sm">
+                <% } else { %>
+                  <div class="user-avatar-initials">
+                    <%= user.name ? user.name.charAt(0).toUpperCase() : 'U' %>
+                  </div>
+                  <% } %>
+            </div>
+            <div class="user-meta">
+              <div class="user-name">
+                <%= user.name %>
               </div>
+              <span class="user-role-badge">
+                <i class="bi bi-patch-check-fill"></i>
+                <%= user.role.toUpperCase() %>
+              </span>
             </div>
-
-            <div class="d-flex align-items-center gap-2">
-              <a href="/" class="btn btn-outline-secondary rounded-3 px-3 py-2 fw-medium">
-                <i class="bi bi-arrow-left me-1"></i> Quay lại Lịch trình
-              </a>
-              <a href="/logout" class="btn btn-outline-danger rounded-3 px-3 py-2 fw-medium">
-                <i class="bi bi-box-arrow-right me-1"></i> Đăng xuất
-              </a>
-            </div>
-          </div>
+            <i class="bi bi-gear-fill text-primary ms-auto fs-6" title="Đang xem Hồ sơ"></i>
+          </a>
         </div>
+      </aside>
 
-        <!-- Khung hiển thị thông báo phản hồi động -->
-        <div id="profileFeedbackAlert" class="profile-feedback-alert"></div>
+      <!-- ==================== KHU VỰC NỘI DUNG CHÍNH (MAIN CONTENT) ==================== -->
+      <main class="app-main">
+        <div class="profile-main-content">
 
-        <!-- ==================== NỘI DUNG CHÍNH: 2 CỘT ==================== -->
-        <div class="row g-4">
-          <!-- CỘT TRÁI (COL-LG-4): TÓM TẮT HỒ SƠ & HƯỚNG DẪN TELEGRAM -->
-          <div class="col-12 col-lg-4">
-            <!-- Thẻ tóm tắt thông tin hồ sơ -->
-            <div class="profile-card">
-              <div class="profile-hero">
-                <div class="profile-avatar-wrapper" id="heroAvatarContainer">
-                  <% if (user.avatar_url) { %>
-                    <img src="<%= user.avatar_url %>" alt="Avatar" class="profile-avatar-lg">
-                  <% } else { %>
-                    <div class="profile-avatar-initials-lg">
-                      <%= user.name ? user.name.charAt(0).toUpperCase() : 'U' %>
-                    </div>
-                  <% } %>
-                  <span class="avatar-online-dot" title="Tài khoản đang hoạt động"></span>
-                </div>
-
-                <h4 class="profile-user-name" id="heroUserName"><%= user.name %></h4>
-                <div class="profile-user-email"><%= user.email %></div>
-
-                <div class="profile-badges-row">
-                  <span class="badge bg-primary-subtle text-primary border border-primary-subtle text-uppercase px-2 py-1">
-                    <i class="bi bi-shield-check me-1"></i><%= user.role %>
-                  </span>
-                  <span class="badge bg-success-subtle text-success border border-success-subtle text-uppercase px-2 py-1">
-                    <i class="bi bi-check-circle me-1"></i><%= user.status %>
-                  </span>
-                  <% if (user.google_id) { %>
-                    <span class="badge bg-white text-secondary border px-2 py-1">
-                      <i class="bi bi-google me-1 text-danger"></i> Google OAuth
-                    </span>
-                  <% } %>
-                </div>
-              </div>
-
-              <!-- Danh sách thông số nhanh -->
-              <div class="profile-meta-list">
-                <div class="profile-meta-item">
-                  <span class="profile-meta-label">
-                    <i class="bi bi-calendar-plus text-muted"></i> Ngày tham gia:
-                  </span>
-                  <span class="profile-meta-val"><%= formatDateVN(user.createdAt) %></span>
-                </div>
-                <div class="profile-meta-item">
-                  <span class="profile-meta-label">
-                    <i class="bi bi-clock-history text-muted"></i> Cập nhật gần nhất:
-                  </span>
-                  <span class="profile-meta-val"><%= formatDateVN(user.updatedAt) %></span>
-                </div>
-                <div class="profile-meta-item">
-                  <span class="profile-meta-label">
-                    <i class="bi bi-telegram text-info"></i> Telegram Nhắc việc:
-                  </span>
-                  <span class="profile-meta-val" id="telegramMetaVal">
-                    <% if (user.telegram_chat_id) { %>
-                      <span class="badge bg-success-subtle text-success">Đã kết nối</span>
-                    <% } else { %>
-                      <span class="badge bg-warning-subtle text-warning">Chưa thiết lập</span>
-                    <% } %>
-                  </span>
-                </div>
-              </div>
+          <!-- ==================== HEADER TRANG PROFILE ==================== -->
+          <div class="profile-header-wrapper">
+            <div class="profile-breadcrumb">
+              <a href="/"><i class="bi bi-house-door me-1"></i> Trang chủ</a>
+              <i class="bi bi-chevron-right text-muted small"></i>
+              <span class="text-primary fw-medium">Hồ sơ cá nhân</span>
             </div>
 
-            <!-- Thẻ Hướng dẫn lấy Telegram Chat ID -->
-            <div class="profile-card">
-              <div class="profile-card-header">
-                <h5>
-                  <i class="bi bi-info-circle-fill text-info me-2"></i>
-                  Hướng dẫn lấy Chat ID
-                </h5>
-                <span class="telegram-feature-badge">
-                  <i class="bi bi-telegram me-1"></i>Bot Alert
-                </span>
-              </div>
-
-              <div class="telegram-guide-box">
-                <h6>
-                  <i class="bi bi-stars"></i>
-                  3 bước nhanh để nhận nhắc việc:
-                </h6>
-                <ol>
-                  <li>Mở Telegram và tìm bot nhắc nhở của bạn, nhấn <strong>/start</strong> để bắt đầu nhận tin.</li>
-                  <li>Tìm bot <code>@userinfobot</code> trên thanh tìm kiếm của Telegram để xem số <strong>Id</strong> cá nhân của bạn.</li>
-                  <li>Sao chép dãy số đó, dán vào ô <strong>Telegram Chat ID</strong> bên cạnh rồi bấm <strong>Lưu</strong>.</li>
-                </ol>
-              </div>
-            </div>
-          </div>
-
-          <!-- CỘT PHẢI (COL-LG-8): FORM CHỈNH SỬA & CÀI ĐẶT -->
-          <div class="col-12 col-lg-8">
-            <!-- 1. FORM CHỈNH SỬA THÔNG TIN CÁ NHÂN -->
-            <div class="profile-card">
-              <div class="profile-card-header">
-                <h5>
-                  <i class="bi bi-pencil-square text-primary me-2"></i>
-                  Chỉnh sửa thông tin cá nhân
-                </h5>
-                <span class="text-muted small">Cập nhật hồ sơ hiển thị</span>
-              </div>
-
-              <form id="profileForm">
-                <!-- Họ và tên -->
-                <div class="mb-3">
-                  <label for="profileNameInput" class="form-label fw-semibold">
-                    Họ và tên <span class="text-danger">*</span>
-                  </label>
-                  <div class="input-group">
-                    <span class="input-group-text bg-light text-muted">
-                      <i class="bi bi-person"></i>
-                    </span>
-                    <input 
-                      type="text" 
-                      class="form-control" 
-                      id="profileNameInput" 
-                      value="<%= user.name %>" 
-                      placeholder="Nhập họ và tên hiển thị..." 
-                      required
-                    >
-                  </div>
-                </div>
-
-                <!-- Email (Read-only) -->
-                <div class="mb-3">
-                  <label for="profileEmailInput" class="form-label fw-semibold">
-                    Email tài khoản
-                  </label>
-                  <div class="input-group">
-                    <span class="input-group-text bg-light text-muted">
-                      <i class="bi bi-envelope"></i>
-                    </span>
-                    <input 
-                      type="email" 
-                      class="form-control bg-light" 
-                      id="profileEmailInput" 
-                      value="<%= user.email %>" 
-                      readonly 
-                      disabled
-                    >
-                    <span class="input-group-text bg-light text-success small">
-                      <i class="bi bi-shield-check me-1"></i> Đã liên kết Google
-                    </span>
-                  </div>
-                  <div class="form-text text-muted">Email đăng nhập được đồng bộ qua Google OAuth và không thể thay đổi tại đây.</div>
-                </div>
-
-                <!-- Ảnh đại diện & Live Preview -->
-                <div class="mb-3">
-                  <label for="profileAvatarInput" class="form-label fw-semibold">
-                    Đường dẫn ảnh đại diện (Avatar URL)
-                  </label>
-
-                  <!-- Khung xem trước trực tiếp -->
-                  <div class="avatar-preview-container">
-                    <div class="avatar-preview-box" id="avatarPreviewBox">
-                      <% if (user.avatar_url) { %>
-                        <img src="<%= user.avatar_url %>" alt="Preview" class="avatar-preview-img" id="avatarPreviewImg">
-                        <div class="avatar-preview-fallback" id="avatarPreviewFallback" style="display: none;">
-                          <%= user.name ? user.name.charAt(0).toUpperCase() : 'U' %>
-                        </div>
-                      <% } else { %>
-                        <img src="" alt="Preview" class="avatar-preview-img" id="avatarPreviewImg" style="display: none;">
-                        <div class="avatar-preview-fallback" id="avatarPreviewFallback">
-                          <%= user.name ? user.name.charAt(0).toUpperCase() : 'U' %>
-                        </div>
-                      <% } %>
-                    </div>
-
-                    <div class="flex-grow-1">
-                      <div class="input-group mb-2">
-                        <span class="input-group-text bg-light text-muted">
-                          <i class="bi bi-image"></i>
-                        </span>
-                        <input 
-                          type="url" 
-                          class="form-control" 
-                          id="profileAvatarInput" 
-                          value="<%= user.avatar_url || '' %>" 
-                          placeholder="https://example.com/avatar.jpg"
-                        >
-                      </div>
-
-                      <div class="d-flex gap-2 flex-wrap">
-                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-2" id="btnResetAvatar" title="Khôi phục lại link ảnh ban đầu">
-                          <i class="bi bi-arrow-counterclockwise me-1"></i> Khôi phục ảnh gốc
-                        </button>
-                        <button type="button" class="btn btn-sm btn-outline-danger rounded-2" id="btnClearAvatar" title="Xóa link ảnh để dùng avatar chữ cái">
-                          <i class="bi bi-trash3 me-1"></i> Dùng avatar chữ cái
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <!-- Bộ sưu tập Preset Avatar gợi ý -->
-                  <div class="mb-2">
-                    <label class="form-label small text-muted fw-semibold">
-                      <i class="bi bi-palette me-1"></i> Chọn nhanh Avatar gợi ý:
-                    </label>
-                    <div class="avatar-presets-grid">
-                      <button type="button" class="preset-avatar-btn" data-url="https://api.dicebear.com/7.x/bottts/svg?seed=Felix" title="Robot Felix">
-                        <img src="https://api.dicebear.com/7.x/bottts/svg?seed=Felix" alt="Preset 1">
-                      </button>
-                      <button type="button" class="preset-avatar-btn" data-url="https://api.dicebear.com/7.x/bottts/svg?seed=Bella" title="Robot Bella">
-                        <img src="https://api.dicebear.com/7.x/bottts/svg?seed=Bella" alt="Preset 2">
-                      </button>
-                      <button type="button" class="preset-avatar-btn" data-url="https://api.dicebear.com/7.x/lorelei/svg?seed=Alexander" title="Minh họa Alexander">
-                        <img src="https://api.dicebear.com/7.x/lorelei/svg?seed=Alexander" alt="Preset 3">
-                      </button>
-                      <button type="button" class="preset-avatar-btn" data-url="https://api.dicebear.com/7.x/lorelei/svg?seed=Victoria" title="Minh họa Victoria">
-                        <img src="https://api.dicebear.com/7.x/lorelei/svg?seed=Victoria" alt="Preset 4">
-                      </button>
-                      <button type="button" class="preset-avatar-btn" data-url="https://api.dicebear.com/7.x/adventurer/svg?seed=Shadow" title="Thám hiểm Shadow">
-                        <img src="https://api.dicebear.com/7.x/adventurer/svg?seed=Shadow" alt="Preset 5">
-                      </button>
-                      <button type="button" class="preset-avatar-btn" data-url="https://api.dicebear.com/7.x/adventurer/svg?seed=Leo" title="Thám hiểm Leo">
-                        <img src="https://api.dicebear.com/7.x/adventurer/svg?seed=Leo" alt="Preset 6">
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="pt-2 text-end">
-                  <button type="submit" class="btn btn-primary px-4 py-2 rounded-3" id="btnSaveProfile">
-                    <i class="bi bi-floppy2-fill me-1"></i> Lưu thông tin cá nhân
-                  </button>
-                </div>
-              </form>
-            </div>
-
-            <!-- 2. CÀI ĐẶT TELEGRAM CHAT ID & GỬI THỬ NGHIỆM -->
-            <div class="profile-card">
-              <div class="profile-card-header">
-                <div class="d-flex align-items-center gap-2">
-                  <div class="bg-primary-subtle text-primary rounded-2 p-2 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
-                    <i class="bi bi-telegram fs-5"></i>
-                  </div>
-                  <div>
-                    <h5 class="mb-0">Cài đặt Nhắc nhở Telegram</h5>
-                    <span class="text-muted small">Tự động nhận tin nhắn trước khi công việc diễn ra</span>
-                  </div>
-                </div>
-
-                <span id="telegramStatusBadge" class="badge <%= user.telegram_chat_id ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-warning-subtle text-warning border border-warning-subtle' %>">
-                  <% if (user.telegram_chat_id) { %>
-                    <i class="bi bi-link-45deg me-1"></i>Đã kết nối
-                  <% } else { %>
-                    <i class="bi bi-exclamation-circle me-1"></i>Chưa kết nối
-                  <% } %>
-                </span>
-              </div>
-
-              <div>
-                <div class="mb-3">
-                  <label for="telegramChatIdInput" class="form-label fw-semibold">
-                    Telegram Chat ID của bạn:
-                  </label>
-                  <div class="input-group">
-                    <span class="input-group-text bg-white text-muted">
-                      <i class="bi bi-hash"></i>
-                    </span>
-                    <input 
-                      type="text" 
-                      class="form-control" 
-                      id="telegramChatIdInput" 
-                      placeholder="Ví dụ: 123456789" 
-                      value="<%= user.telegram_chat_id || '' %>"
-                    >
-                  </div>
-                  <div class="form-text text-muted">
-                    Hệ thống sẽ dùng mã ID này để gửi tin nhắn thông báo lịch trình cá nhân của bạn.
-                  </div>
-                </div>
-
-                <div class="d-flex gap-2 flex-wrap justify-content-end">
-                  <button type="button" class="btn btn-primary px-3 py-2 rounded-3" id="btnSaveTelegram">
-                    <i class="bi bi-check-lg me-1"></i> Lưu Telegram Chat ID
-                  </button>
-                  <button 
-                    type="button" 
-                    class="btn btn-outline-primary px-3 py-2 rounded-3" 
-                    id="btnTestTelegram"
-                    <%= !user.telegram_chat_id ? 'disabled' : '' %>
-                    title="Gửi thử một tin nhắn qua Bot về Telegram của bạn"
-                  >
-                    <i class="bi bi-send-fill me-1"></i> Gửi tin nhắn thử nghiệm
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- 3. BẢO MẬT & PHIÊN ĐĂNG NHẬP -->
-            <div class="profile-card">
-              <div class="profile-card-header">
-                <h5>
-                  <i class="bi bi-shield-lock-fill text-secondary me-2"></i>
-                  Bảo mật & Phiên làm việc
-                </h5>
-                <span class="text-muted small">Thông tin đăng nhập an toàn</span>
-              </div>
-
-              <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+            <div class="profile-title-row">
+              <div class="d-flex align-items-center gap-3">
+                <button class="btn btn-light d-lg-none border p-2" id="btnMobileMenu" title="Menu điều hướng">
+                  <i class="bi bi-list fs-5"></i>
+                </button>
                 <div>
-                  <div class="fw-semibold text-main mb-1">
-                    <i class="bi bi-google text-danger me-1"></i> Phương thức đăng nhập Google OAuth
-                  </div>
-                  <div class="text-muted small">
-                    Tài khoản của bạn được bảo vệ qua hệ thống xác thực an toàn của Google. Phiên đăng nhập có hiệu lực trong 7 ngày.
+                  <h1>
+                    <i class="bi bi-person-vcard text-primary me-2"></i>
+                    Hồ sơ cá nhân & Cài đặt
+                  </h1>
+                  <div class="profile-subtitle">
+                    Quản lý thông tin cá nhân, cập nhật ảnh đại diện và kết nối Telegram nhắc nhở lịch trình
                   </div>
                 </div>
+              </div>
 
-                <a href="/logout" class="btn btn-outline-danger px-3 py-2 rounded-3">
-                  <i class="bi bi-box-arrow-right me-1"></i> Đăng xuất ngay
-                </a>
+              <div class="d-flex align-items-center gap-2">
+                <% if (typeof hasAdminAccess !=='undefined' && hasAdminAccess) { %>
+                  <a href="/admin" class="btn btn-primary rounded-3 px-3 py-2 fw-medium"
+                    title="Truy cập Bảng điều khiển Quản trị">
+                    <i class="bi bi-shield-lock-fill me-1"></i> Trang Quản trị
+                  </a>
+                  <% } %>
+                    <a href="/" class="btn btn-outline-secondary rounded-3 px-3 py-2 fw-medium">
+                      <i class="bi bi-arrow-left me-1"></i> Quay lại Lịch trình
+                    </a>
+                    <a href="/logout" class="btn btn-outline-danger rounded-3 px-3 py-2 fw-medium">
+                      <i class="bi bi-box-arrow-right me-1"></i> Đăng xuất
+                    </a>
               </div>
             </div>
           </div>
+
+          <!-- Khung hiển thị thông báo phản hồi động -->
+          <div id="profileFeedbackAlert" class="profile-feedback-alert"></div>
+
+          <!-- ==================== NỘI DUNG CHÍNH: 2 CỘT ==================== -->
+          <div class="row g-4">
+            <!-- CỘT TRÁI (COL-LG-4): TÓM TẮT HỒ SƠ & HƯỚNG DẪN TELEGRAM -->
+            <div class="col-12 col-lg-4">
+              <!-- Thẻ tóm tắt thông tin hồ sơ -->
+              <div class="profile-card">
+                <div class="profile-hero">
+                  <div class="profile-avatar-wrapper" id="heroAvatarContainer">
+                    <% if (user.avatar_url) { %>
+                      <img src="<%= user.avatar_url %>" alt="Avatar" class="profile-avatar-lg">
+                      <% } else { %>
+                        <div class="profile-avatar-initials-lg">
+                          <%= user.name ? user.name.charAt(0).toUpperCase() : 'U' %>
+                        </div>
+                        <% } %>
+                          <span class="avatar-online-dot" title="Tài khoản đang hoạt động"></span>
+                  </div>
+
+                  <h4 class="profile-user-name" id="heroUserName">
+                    <%= user.name %>
+                  </h4>
+                  <div class="profile-user-email">
+                    <%= user.email %>
+                  </div>
+
+                  <div class="profile-badges-row">
+                    <span
+                      class="badge bg-primary-subtle text-primary border border-primary-subtle text-uppercase px-2 py-1">
+                      <i class="bi bi-shield-check me-1"></i>
+                      <%= user.role %>
+                    </span>
+                    <span
+                      class="badge bg-success-subtle text-success border border-success-subtle text-uppercase px-2 py-1">
+                      <i class="bi bi-check-circle me-1"></i>
+                      <%= user.status %>
+                    </span>
+                    <% if (user.google_id) { %>
+                      <span class="badge bg-white text-secondary border px-2 py-1">
+                        <i class="bi bi-google me-1 text-danger"></i> Google OAuth
+                      </span>
+                      <% } %>
+                  </div>
+                </div>
+
+                <!-- Danh sách thông số nhanh -->
+                <div class="profile-meta-list">
+                  <div class="profile-meta-item">
+                    <span class="profile-meta-label">
+                      <i class="bi bi-calendar-plus text-muted"></i> Ngày tham gia:
+                    </span>
+                    <span class="profile-meta-val">
+                      <%= formatDateVN(user.createdAt) %>
+                    </span>
+                  </div>
+                  <div class="profile-meta-item">
+                    <span class="profile-meta-label">
+                      <i class="bi bi-clock-history text-muted"></i> Cập nhật gần nhất:
+                    </span>
+                    <span class="profile-meta-val">
+                      <%= formatDateVN(user.updatedAt) %>
+                    </span>
+                  </div>
+                  <div class="profile-meta-item">
+                    <span class="profile-meta-label">
+                      <i class="bi bi-telegram text-info"></i> Telegram Nhắc việc:
+                    </span>
+                    <span class="profile-meta-val" id="telegramMetaVal">
+                      <% if (user.telegram_chat_id) { %>
+                        <span class="badge bg-success-subtle text-success">Đã kết nối</span>
+                        <% } else { %>
+                          <span class="badge bg-warning-subtle text-warning">Chưa thiết lập</span>
+                          <% } %>
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Thẻ Hướng dẫn lấy Telegram Chat ID -->
+              <div class="profile-card">
+                <div class="profile-card-header">
+                  <h5>
+                    <i class="bi bi-info-circle-fill text-info me-2"></i>
+                    Hướng dẫn lấy Chat ID
+                  </h5>
+                  <span class="telegram-feature-badge">
+                    <i class="bi bi-telegram me-1"></i>Bot Alert
+                  </span>
+                </div>
+
+                <div class="telegram-guide-box">
+                  <h6>
+                    <i class="bi bi-stars"></i>
+                    3 bước nhanh để nhận nhắc việc:
+                  </h6>
+                  <ol>
+                    <li>Mở Telegram và tìm bot nhắc nhở của bạn, nhấn <strong>/start</strong> để bắt đầu nhận tin.</li>
+                    <li>Tìm bot <code>@userinfobot</code> trên thanh tìm kiếm của Telegram để xem số <strong>Id</strong>
+                      cá nhân của bạn.</li>
+                    <li>Sao chép dãy số đó, dán vào ô <strong>Telegram Chat ID</strong> bên cạnh rồi bấm
+                      <strong>Lưu</strong>.</li>
+                  </ol>
+                </div>
+              </div>
+            </div>
+
+            <!-- CỘT PHẢI (COL-LG-8): FORM CHỈNH SỬA & CÀI ĐẶT -->
+            <div class="col-12 col-lg-8">
+              <!-- 1. FORM CHỈNH SỬA THÔNG TIN CÁ NHÂN -->
+              <div class="profile-card">
+                <div class="profile-card-header">
+                  <h5>
+                    <i class="bi bi-pencil-square text-primary me-2"></i>
+                    Chỉnh sửa thông tin cá nhân
+                  </h5>
+                  <span class="text-muted small">Cập nhật hồ sơ hiển thị</span>
+                </div>
+
+                <form id="profileForm">
+                  <!-- Họ và tên -->
+                  <div class="mb-3">
+                    <label for="profileNameInput" class="form-label fw-semibold">
+                      Họ và tên <span class="text-danger">*</span>
+                    </label>
+                    <div class="input-group">
+                      <span class="input-group-text bg-light text-muted">
+                        <i class="bi bi-person"></i>
+                      </span>
+                      <input type="text" class="form-control" id="profileNameInput" value="<%= user.name %>"
+                        placeholder="Nhập họ và tên hiển thị..." required>
+                    </div>
+                  </div>
+
+                  <!-- Email (Read-only) -->
+                  <div class="mb-3">
+                    <label for="profileEmailInput" class="form-label fw-semibold">
+                      Email tài khoản
+                    </label>
+                    <div class="input-group">
+                      <span class="input-group-text bg-light text-muted">
+                        <i class="bi bi-envelope"></i>
+                      </span>
+                      <input type="email" class="form-control bg-light" id="profileEmailInput" value="<%= user.email %>"
+                        readonly disabled>
+                      <span class="input-group-text bg-light text-success small">
+                        <i class="bi bi-shield-check me-1"></i> Đã liên kết Google
+                      </span>
+                    </div>
+                    <div class="form-text text-muted">Email đăng nhập được đồng bộ qua Google OAuth và không thể thay
+                      đổi tại đây.</div>
+                  </div>
+
+                  <!-- Ảnh đại diện & Live Preview -->
+                  <div class="mb-3">
+                    <label for="profileAvatarInput" class="form-label fw-semibold">
+                      Đường dẫn ảnh đại diện (Avatar URL)
+                    </label>
+
+                    <!-- Khung xem trước trực tiếp -->
+                    <div class="avatar-preview-container">
+                      <div class="avatar-preview-box" id="avatarPreviewBox">
+                        <% if (user.avatar_url) { %>
+                          <img src="<%= user.avatar_url %>" alt="Preview" class="avatar-preview-img"
+                            id="avatarPreviewImg">
+                          <div class="avatar-preview-fallback" id="avatarPreviewFallback" style="display: none;">
+                            <%= user.name ? user.name.charAt(0).toUpperCase() : 'U' %>
+                          </div>
+                          <% } else { %>
+                            <img src="" alt="Preview" class="avatar-preview-img" id="avatarPreviewImg"
+                              style="display: none;">
+                            <div class="avatar-preview-fallback" id="avatarPreviewFallback">
+                              <%= user.name ? user.name.charAt(0).toUpperCase() : 'U' %>
+                            </div>
+                            <% } %>
+                      </div>
+
+                      <div class="flex-grow-1">
+                        <div class="input-group mb-2">
+                          <span class="input-group-text bg-light text-muted">
+                            <i class="bi bi-image"></i>
+                          </span>
+                          <input type="url" class="form-control" id="profileAvatarInput"
+                            value="<%= user.avatar_url || '' %>" placeholder="https://example.com/avatar.jpg">
+                        </div>
+
+                        <div class="d-flex gap-2 flex-wrap">
+                          <button type="button" class="btn btn-sm btn-outline-secondary rounded-2" id="btnResetAvatar"
+                            title="Khôi phục lại link ảnh ban đầu">
+                            <i class="bi bi-arrow-counterclockwise me-1"></i> Khôi phục ảnh gốc
+                          </button>
+                          <button type="button" class="btn btn-sm btn-outline-danger rounded-2" id="btnClearAvatar"
+                            title="Xóa link ảnh để dùng avatar chữ cái">
+                            <i class="bi bi-trash3 me-1"></i> Dùng avatar chữ cái
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Bộ sưu tập Preset Avatar gợi ý -->
+                    <div class="mb-2">
+                      <label class="form-label small text-muted fw-semibold">
+                        <i class="bi bi-palette me-1"></i> Chọn nhanh Avatar gợi ý:
+                      </label>
+                      <div class="avatar-presets-grid">
+                        <button type="button" class="preset-avatar-btn"
+                          data-url="https://api.dicebear.com/7.x/bottts/svg?seed=Felix" title="Robot Felix">
+                          <img src="https://api.dicebear.com/7.x/bottts/svg?seed=Felix" alt="Preset 1">
+                        </button>
+                        <button type="button" class="preset-avatar-btn"
+                          data-url="https://api.dicebear.com/7.x/bottts/svg?seed=Bella" title="Robot Bella">
+                          <img src="https://api.dicebear.com/7.x/bottts/svg?seed=Bella" alt="Preset 2">
+                        </button>
+                        <button type="button" class="preset-avatar-btn"
+                          data-url="https://api.dicebear.com/7.x/lorelei/svg?seed=Alexander" title="Minh họa Alexander">
+                          <img src="https://api.dicebear.com/7.x/lorelei/svg?seed=Alexander" alt="Preset 3">
+                        </button>
+                        <button type="button" class="preset-avatar-btn"
+                          data-url="https://api.dicebear.com/7.x/lorelei/svg?seed=Victoria" title="Minh họa Victoria">
+                          <img src="https://api.dicebear.com/7.x/lorelei/svg?seed=Victoria" alt="Preset 4">
+                        </button>
+                        <button type="button" class="preset-avatar-btn"
+                          data-url="https://api.dicebear.com/7.x/adventurer/svg?seed=Shadow" title="Thám hiểm Shadow">
+                          <img src="https://api.dicebear.com/7.x/adventurer/svg?seed=Shadow" alt="Preset 5">
+                        </button>
+                        <button type="button" class="preset-avatar-btn"
+                          data-url="https://api.dicebear.com/7.x/adventurer/svg?seed=Leo" title="Thám hiểm Leo">
+                          <img src="https://api.dicebear.com/7.x/adventurer/svg?seed=Leo" alt="Preset 6">
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="pt-2 text-end">
+                    <button type="submit" class="btn btn-primary px-4 py-2 rounded-3" id="btnSaveProfile">
+                      <i class="bi bi-floppy2-fill me-1"></i> Lưu thông tin cá nhân
+                    </button>
+                  </div>
+                </form>
+              </div>
+
+              <!-- 2. CÀI ĐẶT TELEGRAM CHAT ID & GỬI THỬ NGHIỆM -->
+              <div class="profile-card">
+                <div class="profile-card-header">
+                  <div class="d-flex align-items-center gap-2">
+                    <div
+                      class="bg-primary-subtle text-primary rounded-2 p-2 d-flex align-items-center justify-content-center"
+                      style="width: 36px; height: 36px;">
+                      <i class="bi bi-telegram fs-5"></i>
+                    </div>
+                    <div>
+                      <h5 class="mb-0">Cài đặt Nhắc nhở Telegram</h5>
+                      <span class="text-muted small">Tự động nhận tin nhắn trước khi công việc diễn ra</span>
+                    </div>
+                  </div>
+
+                  <span id="telegramStatusBadge"
+                    class="badge <%= user.telegram_chat_id ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-warning-subtle text-warning border border-warning-subtle' %>">
+                    <% if (user.telegram_chat_id) { %>
+                      <i class="bi bi-link-45deg me-1"></i>Đã kết nối
+                      <% } else { %>
+                        <i class="bi bi-exclamation-circle me-1"></i>Chưa kết nối
+                        <% } %>
+                  </span>
+                </div>
+
+                <div>
+                  <div class="mb-3">
+                    <label for="telegramChatIdInput" class="form-label fw-semibold">
+                      Telegram Chat ID của bạn:
+                    </label>
+                    <div class="input-group">
+                      <span class="input-group-text bg-white text-muted">
+                        <i class="bi bi-hash"></i>
+                      </span>
+                      <input type="text" class="form-control" id="telegramChatIdInput" placeholder="Ví dụ: 123456789"
+                        value="<%= user.telegram_chat_id || '' %>">
+                    </div>
+                    <div class="form-text text-muted">
+                      Hệ thống sẽ dùng mã ID này để gửi tin nhắn thông báo lịch trình cá nhân của bạn.
+                    </div>
+                  </div>
+
+                  <div class="d-flex gap-2 flex-wrap justify-content-end">
+                    <button type="button" class="btn btn-primary px-3 py-2 rounded-3" id="btnSaveTelegram">
+                      <i class="bi bi-check-lg me-1"></i> Lưu Telegram Chat ID
+                    </button>
+                    <button type="button" class="btn btn-outline-primary px-3 py-2 rounded-3" id="btnTestTelegram"
+                      <%=!user.telegram_chat_id ? 'disabled' : '' %>
+                      title="Gửi thử một tin nhắn qua Bot về Telegram của bạn"
+                      >
+                      <i class="bi bi-send-fill me-1"></i> Gửi tin nhắn thử nghiệm
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 3. BẢO MẬT & PHIÊN ĐĂNG NHẬP -->
+              <div class="profile-card">
+                <div class="profile-card-header">
+                  <h5>
+                    <i class="bi bi-shield-lock-fill text-secondary me-2"></i>
+                    Bảo mật & Phiên làm việc
+                  </h5>
+                  <span class="text-muted small">Thông tin đăng nhập an toàn</span>
+                </div>
+
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                  <div>
+                    <div class="fw-semibold text-main mb-1">
+                      <i class="bi bi-google text-danger me-1"></i> Phương thức đăng nhập Google OAuth
+                    </div>
+                    <div class="text-muted small">
+                      Tài khoản của bạn được bảo vệ qua hệ thống xác thực an toàn của Google. Phiên đăng nhập có hiệu
+                      lực trong 7 ngày.
+                    </div>
+                  </div>
+
+                  <a href="/logout" class="btn btn-outline-danger px-3 py-2 rounded-3">
+                    <i class="bi bi-box-arrow-right me-1"></i> Đăng xuất ngay
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+
         </div>
+      </main>
+    </div>
 
-      </div>
-    </main>
-  </div>
+    <!-- Bootstrap 5 Bundle JS CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
-  <!-- Bootstrap 5 Bundle JS CDN -->
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
-  <!-- Profile JS -->
-  <script src="/js/profile.js"></script>
+    <!-- Profile JS -->
+    <script src="/js/profile.js"></script>
 </body>
 
 </html>
-

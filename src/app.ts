@@ -5,7 +5,9 @@ import cookieParser from "cookie-parser";
 import jwt from "jsonwebtoken";
 import apiRoutes from "./routes/index.js";
 import authRoutes from "./routes/auth.routes.js";
+import adminRoutes from "./routes/admin.routes.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
+import { checkUserHasPermission } from "./middlewares/permission.middleware.js";
 import { config } from "./config/index.js";
 import prisma from "./config/prisma.js";
 
@@ -47,6 +49,11 @@ app.get("/", async (req: Request, res: Response) => {
 
     const user = await prisma.user.findUnique({
       where: { id: decoded.id },
+      include: {
+        permissions: {
+          include: { permission: true },
+        },
+      },
     });
 
     if (!user || user.status === "banned") {
@@ -56,12 +63,15 @@ app.get("/", async (req: Request, res: Response) => {
       );
     }
 
+    const hasAdminAccess = await checkUserHasPermission(user.id, "admin:access");
+
     const allowedEmails = await prisma.allowedEmail.findMany({
       orderBy: { createdAt: "desc" },
     });
 
     return res.render("index", {
       user,
+      hasAdminAccess,
       allowedEmails,
     });
   } catch (err) {
@@ -70,7 +80,7 @@ app.get("/", async (req: Request, res: Response) => {
   }
 });
 
-// Trang Hồ sơ cá nhân (Profile riêng biệt)
+// Trang Hồ sơ cá nhân & Cài đặt (Profile riêng biệt)
 app.get("/profile", async (req: Request, res: Response) => {
   const token = req.cookies?.auth_token;
   if (!token) {
@@ -86,6 +96,11 @@ app.get("/profile", async (req: Request, res: Response) => {
 
     const user = await prisma.user.findUnique({
       where: { id: decoded.id },
+      include: {
+        permissions: {
+          include: { permission: true },
+        },
+      },
     });
 
     if (!user || user.status === "banned") {
@@ -95,14 +110,20 @@ app.get("/profile", async (req: Request, res: Response) => {
       );
     }
 
+    const hasAdminAccess = await checkUserHasPermission(user.id, "admin:access");
+
     return res.render("profile", {
       user,
+      hasAdminAccess,
     });
   } catch (err) {
     res.clearCookie("auth_token");
     return res.redirect("/login");
   }
 });
+
+// Khu vực Quản trị Admin (Yêu cầu quyền admin:access)
+app.use("/admin", adminRoutes);
 
 // Gắn toàn bộ API vào tiền tố /api
 app.use("/api", apiRoutes);

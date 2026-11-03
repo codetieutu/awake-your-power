@@ -123,10 +123,10 @@ const permissions: PermissionSeed[] = [
   // --- Admin permissions ---
   {
     code: "admin:access",
-    resource: "admmin",
+    resource: "admin",
     action: "access",
-    description: "truy cập trang admin"
-  }
+    description: "Truy cập trang điều khiển quản trị (Admin Dashboard)",
+  },
 ];
 
 async function main() {

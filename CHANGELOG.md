@@ -1,3 +1,12 @@
+V2.1.0:
+  - Thêm bảng permission ghi lại các quyền truy cập
+  - Thêm trang admin với các chức năng:
+    + Xem danh sách người dùng (name, email, role, status, permisson, creatAt)
+    + Thay đổi vai trò, cấp quyền cho người dùng, khóa/mở khóa 
+    + Thêm mail được phép truy cập
+    + Xem danh mục quyền hệ thống
+    
+
 V2.0.0:
   - Chỉnh sửa chia Task thành 4 loại
     + Khung thời gian: các hoạt động diễn ra trong khung thời gian nào đó. VD: đi học 9h - 12h
