@@ -1,3 +1,5 @@
+V2.1.1: 04-11-2026
+  - Chỉnh sửa hiển thị của tiến trình hoàn thành công việc trên điện thoại
 V2.1.0:
   - Thêm bảng permission ghi lại các quyền truy cập
   - Thêm trang admin với các chức năng:
