@@ -126,17 +126,17 @@ export const createNewTask = async (userId: number, taskData: CreateTaskDTO) => 
   // 4. Chuẩn bị danh sách Subtasks (nếu có)
   const subtasksData = Array.isArray(taskData.subtasks)
     ? taskData.subtasks
-        .map((st, index) => {
-          if (typeof st === "string") {
-            return { title: st.trim(), order: index, is_completed: false };
-          }
-          return {
-            title: (st.title || "").trim(),
-            order: st.order ?? index,
-            is_completed: Boolean(st.is_completed),
-          };
-        })
-        .filter((st) => st.title.length > 0)
+      .map((st, index) => {
+        if (typeof st === "string") {
+          return { title: st.trim(), order: index, is_completed: false };
+        }
+        return {
+          title: (st.title || "").trim(),
+          order: st.order ?? index,
+          is_completed: Boolean(st.is_completed),
+        };
+      })
+      .filter((st) => st.title.length > 0)
     : [];
 
   const newTask = await prisma.task.create({
@@ -158,10 +158,10 @@ export const createNewTask = async (userId: number, taskData: CreateTaskDTO) => 
       unit: taskData.unit || null,
       ...(subtasksData.length > 0
         ? {
-            subtasks: {
-              create: subtasksData,
-            },
-          }
+          subtasks: {
+            create: subtasksData,
+          },
+        }
         : {}),
     },
     include: {

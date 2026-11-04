@@ -1116,6 +1116,75 @@ body {
   .time-end {
     font-size: 0.72rem;
   }
+
+  /* Thẻ thống kê: hiển thị cùng 1 hàng, cách đều nhau, chỉ gồm hình và số */
+  .stats-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .stat-card {
+    padding: 10px 4px;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .stat-icon {
+    width: 30px;
+    height: 30px;
+    font-size: 0.95rem;
+    border-radius: 8px;
+    flex-shrink: 0;
+  }
+
+  .stat-details {
+    flex: 0 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .stat-label,
+  .stat-progress {
+    display: none !important;
+  }
+
+  .stat-value {
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 380px) {
+  .stats-grid {
+    gap: 4px;
+  }
+
+  .stat-card {
+    padding: 8px 2px;
+    gap: 4px;
+    border-radius: 8px;
+  }
+
+  .stat-icon {
+    width: 24px;
+    height: 24px;
+    font-size: 0.8rem;
+    border-radius: 6px;
+  }
+
+  .stat-value {
+    font-size: 0.85rem;
+  }
 }
 
 
