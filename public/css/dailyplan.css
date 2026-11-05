@@ -821,6 +821,9 @@ body {
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .priority-high {
@@ -844,6 +847,17 @@ body {
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.badge-text-mobile {
+  display: none;
+}
+
+.time-label-mobile {
+  display: none;
 }
 
 .status-happening {
@@ -1115,6 +1129,132 @@ body {
   }
   .time-end {
     font-size: 0.72rem;
+  }
+
+  /* Thẻ thống kê: hiển thị cùng 1 hàng, cách đều nhau, chỉ gồm hình và số */
+  .stats-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  .stat-card {
+    padding: 10px 4px;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .stat-icon {
+    width: 30px;
+    height: 30px;
+    font-size: 0.95rem;
+    border-radius: 8px;
+    flex-shrink: 0;
+  }
+
+  .stat-details {
+    flex: 0 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .stat-label,
+  .stat-progress {
+    display: none !important;
+  }
+
+  .stat-value {
+    font-size: 0.95rem;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  /* ==================== HIỂN THỊ TASK TRÊN MOBILE ==================== */
+  /* Thay chữ loại công việc (khung giờ/mốc thời gian) và danh mục (công việc/cá nhân) thành icon */
+  .badge-type .badge-text,
+  .badge-category .badge-text {
+    display: none !important;
+  }
+
+  .badge-type,
+  .badge-category {
+    padding: 3px 6px;
+    font-size: 0.85rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    height: 24px;
+    border-radius: 6px;
+  }
+
+  .badge-type i,
+  .badge-category i {
+    margin: 0 !important;
+  }
+
+  /* Rút gọn nhãn ưu tiên, trạng thái, nhắc nhở trên mobile */
+  .badge-priority .badge-text,
+  .badge-status .badge-text,
+  .badge-remind .badge-text {
+    display: none !important;
+  }
+
+  .badge-priority .badge-text-mobile,
+  .badge-status .badge-text-mobile,
+  .badge-remind .badge-text-mobile {
+    display: inline !important;
+  }
+
+  .badge-priority,
+  .badge-status,
+  .badge-remind {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 6px;
+    height: 24px;
+    font-size: 0.72rem;
+  }
+
+  /* Cột thời gian bên trái trên mobile */
+  .time-label-desktop {
+    display: none !important;
+  }
+  .time-label-mobile {
+    display: inline-block !important;
+    font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 380px) {
+  .stats-grid {
+    gap: 4px;
+  }
+
+  .stat-card {
+    padding: 8px 2px;
+    gap: 4px;
+    border-radius: 8px;
+  }
+
+  .stat-icon {
+    width: 24px;
+    height: 24px;
+    font-size: 0.8rem;
+    border-radius: 6px;
+  }
+
+  .stat-value {
+    font-size: 0.85rem;
   }
 }
 

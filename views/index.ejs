@@ -65,6 +65,12 @@
           <i class="bi bi-person-circle"></i>
           <span>Hồ sơ cá nhân</span>
         </a>
+        <% if (typeof hasAdminAccess !== 'undefined' && hasAdminAccess) { %>
+          <a href="/admin" class="sidebar-nav-link text-primary fw-medium">
+            <i class="bi bi-shield-lock-fill text-primary"></i>
+            <span>Trang Quản trị</span>
+          </a>
+        <% } %>
       </nav>
 
       <!-- Sidebar Footer (Chuyển đến trang Hồ sơ cá nhân & Cài đặt) -->
@@ -129,7 +135,7 @@
 
       <!-- ==================== THẺ THỐNG KÊ (STATS CARDS) ==================== -->
       <section class="stats-grid">
-        <div class="stat-card">
+        <div class="stat-card" title="Tổng công việc">
           <div class="stat-icon total">
             <i class="bi bi-list-check"></i>
           </div>
@@ -139,7 +145,7 @@
           </div>
         </div>
 
-        <div class="stat-card">
+        <div class="stat-card" title="Đã hoàn thành">
           <div class="stat-icon completed">
             <i class="bi bi-check-circle"></i>
           </div>
@@ -149,7 +155,7 @@
           </div>
         </div>
 
-        <div class="stat-card">
+        <div class="stat-card" title="Chờ thực hiện">
           <div class="stat-icon pending">
             <i class="bi bi-hourglass-split"></i>
           </div>
@@ -159,7 +165,7 @@
           </div>
         </div>
 
-        <div class="stat-card">
+        <div class="stat-card" title="Tỷ lệ hoàn thành">
           <div class="stat-icon rate">
             <i class="bi bi-graph-up-arrow"></i>
           </div>

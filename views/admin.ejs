@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bảng điều khiển Quản trị (Admin Portal) - DailyPlan</title>
+
+  <!-- Google Font: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap 5 CSS & Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+  <!-- Admin Custom CSS -->
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+
+<body>
+  <%
+    const formatDateVN = (date) => {
+      if (!date) return '—';
+      const d = new Date(date);
+      return d.toLocaleString('vi-VN', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    };
+  %>
+
+  <!-- TOP NAVBAR -->
+  <header class="admin-navbar">
+    <div class="container-fluid d-flex align-items-center justify-content-between px-lg-4">
+      <div class="d-flex align-items-center gap-3">
+        <a href="/admin" class="admin-brand">
+          <div class="admin-brand-icon">
+            <i class="bi bi-shield-lock-fill"></i>
+          </div>
+          <div>
+            <div class="lh-1">DailyPlan Admin</div>
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 11px;">
+              Quyền: admin:access
+            </span>
+          </div>
+        </a>
+      </div>
+
+      <!-- User Info & Action buttons -->
+      <div class="d-flex align-items-center gap-2">
+        <a href="/" class="btn btn-outline-secondary btn-sm px-3 rounded-3" title="Về trang Lịch trình">
+          <i class="bi bi-calendar-check me-1"></i> Xem Lịch trình
+        </a>
+        <a href="/profile" class="btn btn-outline-secondary btn-sm px-3 rounded-3" title="Hồ sơ cá nhân & Cài đặt">
+          <i class="bi bi-gear me-1"></i> Cài đặt
+        </a>
+
+        <div class="vr mx-2"></div>
+
+        <div class="d-flex align-items-center gap-2">
+          <% if (user.avatar_url) { %>
+            <img src="<%= user.avatar_url %>" alt="Avatar" class="rounded-circle border" width="34" height="34">
+          <% } else { %>
+            <div class="user-initials-circle" style="width: 34px; height: 34px; font-size: 0.85rem;">
+              <%= user.name ? user.name.charAt(0).toUpperCase() : 'A' %>
+            </div>
+          <% } %>
+          <div class="d-none d-md-block text-start lh-sm">
+            <div class="fw-bold small"><%= user.name %></div>
+            <span class="text-success small fw-medium">Admin Online</span>
+          </div>
+        </div>
+
+        <a href="/logout" class="btn btn-outline-danger btn-sm rounded-3 ms-2" title="Đăng xuất">
+          <i class="bi bi-box-arrow-right"></i>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main class="container-fluid px-lg-4 py-4">
+
+    <!-- BREADCRUMB & HEADER -->
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
+      <div>
+        <nav aria-label="breadcrumb">
+          <ol class="breadcrumb mb-1 small text-muted">
+            <li class="breadcrumb-item"><a href="/" class="text-decoration-none">Trang chủ</a></li>
+            <li class="breadcrumb-item"><a href="/profile" class="text-decoration-none">Cài đặt</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Quản trị hệ thống</li>
+          </ol>
+        </nav>
+        <h3 class="fw-bold mb-0">Hệ thống Quản trị & Phân quyền</h3>
+        <p class="text-muted small mb-0">Quản lý người dùng, phân quyền truy cập chi tiết (RBAC) và kiểm soát danh sách email</p>
+      </div>
+      <div>
+        <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fs-6 fw-semibold">
+          <i class="bi bi-check2-circle me-1"></i> Đã kích hoạt bảo mật RBAC
+        </span>
+      </div>
+    </div>
+
+    <!-- STATS ROW -->
+    <div class="row g-3 mb-4">
+      <!-- Stat 1: Total Users -->
+      <div class="col-12 col-sm-6 col-xl-3">
+        <div class="stat-card">
+          <div class="stat-icon bg-primary-subtle text-primary">
+            <i class="bi bi-people-fill"></i>
+          </div>
+          <div>
+            <div class="stat-val"><%= stats.totalUsers %></div>
+            <div class="stat-label">Tổng người dùng</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stat 2: Active Users -->
+      <div class="col-12 col-sm-6 col-xl-3">
+        <div class="stat-card">
+          <div class="stat-icon bg-success-subtle text-success">
+            <i class="bi bi-person-check-fill"></i>
+          </div>
+          <div>
+            <div class="stat-val"><%= stats.activeUsers %></div>
+            <div class="stat-label">Đang hoạt động (Active)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stat 3: Banned Users -->
+      <div class="col-12 col-sm-6 col-xl-3">
+        <div class="stat-card">
+          <div class="stat-icon bg-danger-subtle text-danger">
+            <i class="bi bi-person-slash"></i>
+          </div>
+          <div>
+            <div class="stat-val"><%= stats.bannedUsers %></div>
+            <div class="stat-label">Tài khoản bị khóa (Banned)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stat 4: Total Permissions -->
+      <div class="col-12 col-sm-6 col-xl-3">
+        <div class="stat-card">
+          <div class="stat-icon bg-info-subtle text-info">
+            <i class="bi bi-key-fill"></i>
+          </div>
+          <div>
+            <div class="stat-val"><%= stats.totalPermissions %></div>
+            <div class="stat-label">Quyền trong hệ thống</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TABS NAVIGATION -->
+    <ul class="nav admin-tabs mb-4" id="adminTab" role="tablist">
+      <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="users-tab" data-bs-toggle="tab" data-bs-target="#users-pane" type="button" role="tab">
+          <i class="bi bi-people"></i> Quản lý Người dùng & Phân quyền (<%= users.length %>)
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="allowed-tab" data-bs-toggle="tab" data-bs-target="#allowed-pane" type="button" role="tab">
+          <i class="bi bi-envelope-check"></i> Whitelist Email (<%= allowedEmails.length %>)
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="perms-tab" data-bs-toggle="tab" data-bs-target="#perms-pane" type="button" role="tab">
+          <i class="bi bi-shield-check"></i> Danh mục Quyền Hệ thống (<%= permissions.length %>)
+        </button>
+      </li>
+    </ul>
+
+    <!-- TAB CONTENTS -->
+    <div class="tab-content" id="adminTabContent">
+
+      <!-- ==================== TAB 1: USERS & PERMISSIONS ==================== -->
+      <div class="tab-pane fade show active" id="users-pane" role="tabpanel">
+        <div class="admin-table-card">
+          <div class="admin-table-card-header">
+            <div class="d-flex align-items-center gap-2">
+              <h5 class="mb-0 fw-bold">Danh sách Người dùng</h5>
+              <span class="badge bg-secondary-subtle text-secondary rounded-pill px-2"><%= users.length %> thành viên</span>
+            </div>
+
+            <!-- Search box -->
+            <div class="input-group" style="max-width: 320px;">
+              <span class="input-group-text bg-light border-end-0">
+                <i class="bi bi-search text-muted"></i>
+              </span>
+              <input type="text" id="userSearchInput" class="form-control bg-light border-start-0" placeholder="Tìm tên, email...">
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table admin-table align-middle" id="usersTable">
+              <thead>
+                <tr>
+                  <th>Người dùng</th>
+                  <th>Vai trò</th>
+                  <th>Trạng thái</th>
+                  <th>Quyền sở hữu (Permissions)</th>
+                  <th>Ngày tạo</th>
+                  <th class="text-end">Hành động</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% users.forEach(u => { %>
+                  <tr data-user-id="<%= u.id %>" data-user-name="<%= u.name %>" data-user-email="<%= u.email %>">
+                    <!-- User info -->
+                    <td>
+                      <div class="user-info-box">
+                        <% if (u.avatar_url) { %>
+                          <img src="<%= u.avatar_url %>" alt="Avatar" class="user-avatar-circle">
+                        <% } else { %>
+                          <div class="user-initials-circle">
+                            <%= u.name ? u.name.charAt(0).toUpperCase() : 'U' %>
+                          </div>
+                        <% } %>
+                        <div>
+                          <div class="fw-bold text-dark"><%= u.name %></div>
+                          <div class="small text-muted"><%= u.email %></div>
+                        </div>
+                      </div>
+                    </td>
+
+                    <!-- Role -->
+                    <td>
+                      <select class="form-select form-select-sm role-select fw-semibold" 
+                              style="width: 105px;" 
+                              data-user-id="<%= u.id %>"
+                              <%= u.id === user.id ? 'disabled title="Không thể tự hạ vai trò chính mình"' : '' %>>
+                        <option value="admin" <%= u.role === 'admin' ? 'selected' : '' %>>👑 Admin</option>
+                        <option value="user" <%= u.role === 'user' ? 'selected' : '' %>>👤 User</option>
+                      </select>
+                    </td>
+
+                    <!-- Status -->
+                    <td>
+                      <% if (u.status === 'active') { %>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                          <i class="bi bi-check-circle me-1"></i>Active
+                        </span>
+                      <% } else if (u.status === 'banned') { %>
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1">
+                          <i class="bi bi-slash-circle me-1"></i>Banned
+                        </span>
+                      <% } else { %>
+                        <span class="badge bg-secondary-subtle text-secondary px-2 py-1">
+                          <%= u.status %>
+                        </span>
+                      <% } %>
+                    </td>
+
+                    <!-- Permissions -->
+                    <td>
+                      <div class="user-perm-list d-flex flex-wrap gap-1" style="max-width: 380px;">
+                        <% if (u.permissions && u.permissions.length > 0) { %>
+                          <% u.permissions.slice(0, 4).forEach(up => { %>
+                            <span class="perm-badge <%= up.permission.code === 'admin:access' ? 'perm-badge-admin' : '' %>">
+                              <%= up.permission.code %>
+                            </span>
+                          <% }); %>
+                          <% if (u.permissions.length > 4) { %>
+                            <span class="badge bg-light text-muted border" style="font-size: 11px;">
+                              +<%= u.permissions.length - 4 %> quyền nữa
+                            </span>
+                          <% } %>
+                        <% } else { %>
+                          <span class="text-muted small fst-italic">Chưa có quyền nào</span>
+                        <% } %>
+                      </div>
+                    </td>
+
+                    <!-- CreatedAt -->
+                    <td class="text-muted small">
+                      <%= formatDateVN(u.createdAt) %>
+                    </td>
+
+                    <!-- Actions -->
+                    <td class="text-end">
+                      <div class="btn-group btn-group-sm">
+                        <!-- Nút phân quyền -->
+                        <button class="btn btn-outline-primary btn-manage-perms" 
+                                data-user-id="<%= u.id %>" 
+                                data-user-name="<%= u.name %>"
+                                data-user-perms="<%= JSON.stringify(u.permissions.map(p => p.permission.id)) %>"
+                                title="Phân quyền chi tiết">
+                          <i class="bi bi-key-fill me-1"></i> Phân quyền
+                        </button>
+
+                        <!-- Nút khóa / mở khóa -->
+                        <% if (u.id !== user.id) { %>
+                          <% if (u.status === 'banned') { %>
+                            <button class="btn btn-outline-success btn-toggle-status" 
+                                    data-user-id="<%= u.id %>" 
+                                    data-new-status="active" 
+                                    title="Mở khóa tài khoản">
+                              <i class="bi bi-unlock-fill"></i>
+                            </button>
+                          <% } else { %>
+                            <button class="btn btn-outline-danger btn-toggle-status" 
+                                    data-user-id="<%= u.id %>" 
+                                    data-new-status="banned" 
+                                    title="Khóa tài khoản (Ban)">
+                              <i class="bi bi-lock-fill"></i>
+                            </button>
+                          <% } %>
+                        <% } %>
+                      </div>
+                    </td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 2: ALLOWED EMAILS ==================== -->
+      <div class="tab-pane fade" id="allowed-pane" role="tabpanel">
+        <div class="row g-4">
+          <!-- Form thêm email -->
+          <div class="col-12 col-lg-4">
+            <div class="admin-table-card p-4">
+              <h5 class="fw-bold mb-2">Thêm Email Cấp Phép</h5>
+              <p class="text-muted small mb-3">Người dùng có email trong danh sách này khi đăng nhập Google OAuth lần đầu sẽ được tự động kích hoạt tài khoản.</p>
+
+              <form id="addAllowedEmailForm">
+                <div class="mb-3">
+                  <label for="newAllowedEmail" class="form-label fw-semibold">Địa chỉ Email Gmail:</label>
+                  <input type="email" class="form-control" id="newAllowedEmail" placeholder="vidu@gmail.com" required>
+                </div>
+                <button type="submit" class="btn btn-primary w-100 rounded-3">
+                  <i class="bi bi-plus-circle me-1"></i> Cấp phép Email này
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Bảng danh sách email -->
+          <div class="col-12 col-lg-8">
+            <div class="admin-table-card">
+              <div class="admin-table-card-header">
+                <h5 class="mb-0 fw-bold">Danh sách Email Được Cấp Phép</h5>
+                <span class="badge bg-primary-subtle text-primary rounded-pill px-2"><%= allowedEmails.length %> email</span>
+              </div>
+              <div class="table-responsive">
+                <table class="table admin-table align-middle">
+                  <thead>
+                    <tr>
+                      <th>Email</th>
+                      <th>Ngày thêm</th>
+                      <th class="text-end">Hành động</th>
+                    </tr>
+                  </thead>
+                  <tbody id="allowedEmailsTableBody">
+                    <% allowedEmails.forEach(item => { %>
+                      <tr>
+                        <td class="fw-semibold">
+                          <i class="bi bi-envelope-at text-primary me-2"></i><%= item.email %>
+                        </td>
+                        <td class="text-muted small"><%= formatDateVN(item.createdAt) %></td>
+                        <td class="text-end">
+                          <button class="btn btn-sm btn-outline-danger btn-delete-allowed-email" data-email="<%= item.email %>">
+                            <i class="bi bi-trash"></i> Xóa
+                          </button>
+                        </td>
+                      </tr>
+                    <% }); %>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== TAB 3: PERMISSIONS CATALOG ==================== -->
+      <div class="tab-pane fade" id="perms-pane" role="tabpanel">
+        <div class="admin-table-card">
+          <div class="admin-table-card-header">
+            <div>
+              <h5 class="mb-0 fw-bold">Danh mục Quyền Hệ Thống (RBAC Permissions)</h5>
+              <p class="text-muted small mb-0">Các quyền kiểm soát thao tác trên từng tài nguyên</p>
+            </div>
+            <span class="badge bg-info-subtle text-info border border-info-subtle px-3 py-2 rounded-pill">
+              <%= permissions.length %> Quyền khả dụng
+            </span>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table admin-table align-middle">
+              <thead>
+                <tr>
+                  <th>Mã quyền (Code)</th>
+                  <th>Tài nguyên (Resource)</th>
+                  <th>Hành động (Action)</th>
+                  <th>Mô tả chức năng</th>
+                  <th>Số User sở hữu</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% permissions.forEach(p => { %>
+                  <tr>
+                    <td>
+                      <span class="perm-badge <%= p.code === 'admin:access' ? 'perm-badge-admin' : '' %> fs-6">
+                        <%= p.code %>
+                      </span>
+                    </td>
+                    <td>
+                      <span class="badge bg-light text-dark border text-uppercase">
+                        <%= p.resource %>
+                      </span>
+                    </td>
+                    <td>
+                      <span class="badge bg-secondary-subtle text-secondary">
+                        <%= p.action %>
+                      </span>
+                    </td>
+                    <td class="text-muted"><%= p.description || '—' %></td>
+                    <td>
+                      <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
+                        <i class="bi bi-person-fill me-1"></i><%= p._count?.users || 0 %> người dùng
+                      </span>
+                    </td>
+                  </tr>
+                <% }); %>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- ==================== MODAL PHÂN QUYỀN (RBAC PERMISSIONS MODAL) ==================== -->
+  <div class="modal fade" id="permissionModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content rounded-4 border-0 shadow">
+        <div class="modal-header border-bottom">
+          <div>
+            <h5 class="modal-title fw-bold" id="modalUserName">Phân quyền người dùng</h5>
+            <div class="text-muted small" id="modalUserSub">Chọn các quyền áp dụng cho tài khoản</div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body p-4">
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <span class="small fw-semibold text-secondary">DANH SÁCH QUYỀN HỆ THỐNG</span>
+            <div class="btn-group btn-group-sm">
+              <button type="button" class="btn btn-outline-secondary" id="btnSelectAllPerms">Chọn tất cả</button>
+              <button type="button" class="btn btn-outline-secondary" id="btnUnselectAllPerms">Bỏ chọn tất cả</button>
+            </div>
+          </div>
+
+          <!-- Grouped by resource -->
+          <% 
+            const groupedPerms = {};
+            permissions.forEach(p => {
+              if (!groupedPerms[p.resource]) groupedPerms[p.resource] = [];
+              groupedPerms[p.resource].push(p);
+            });
+          %>
+
+          <form id="permissionForm">
+            <input type="hidden" id="modalUserId" value="">
+
+            <div class="row g-3">
+              <% Object.keys(groupedPerms).forEach(resource => { %>
+                <div class="col-12">
+                  <div class="card border rounded-3 overflow-hidden">
+                    <div class="card-header bg-light py-2 px-3 fw-bold text-uppercase small text-primary d-flex align-items-center justify-content-between">
+                      <span><i class="bi bi-folder2 me-1"></i> Tài nguyên: <%= resource %></span>
+                      <span class="badge bg-secondary-subtle text-secondary" style="font-size: 11px;"><%= groupedPerms[resource].length %> quyền</span>
+                    </div>
+                    <div class="card-body p-3">
+                      <div class="row g-2">
+                        <% groupedPerms[resource].forEach(p => { %>
+                          <div class="col-12 col-md-6">
+                            <div class="form-check p-2 rounded-2 border bg-light-subtle h-100">
+                              <input class="form-check-input ms-1 me-2 perm-checkbox" 
+                                     type="checkbox" 
+                                     value="<%= p.id %>" 
+                                     id="perm_<%= p.id %>">
+                              <label class="form-check-label w-100" for="perm_<%= p.id %>" style="cursor: pointer;">
+                                <div class="fw-semibold text-dark small"><%= p.code %></div>
+                                <div class="text-muted" style="font-size: 11px;"><%= p.description || p.action %></div>
+                              </label>
+                            </div>
+                          </div>
+                        <% }); %>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              <% }); %>
+            </div>
+          </form>
+        </div>
+
+        <div class="modal-footer border-top">
+          <button type="button" class="btn btn-secondary rounded-3 px-3" data-bs-dismiss="modal">Hủy</button>
+          <button type="button" class="btn btn-primary rounded-3 px-4" id="btnSavePermissions">
+            <i class="bi bi-floppy2-fill me-1"></i> Lưu thay đổi quyền
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Bootstrap 5 Bundle JS CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <!-- Admin JS -->
+  <script src="/js/admin.js"></script>
+</body>
+
+</html>
+
