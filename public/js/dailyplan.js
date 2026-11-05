@@ -51,6 +51,8 @@ class DailyPlanApp {
     this.typeSelect = document.getElementById('filterTypeSelect');
     this.categorySelect = document.getElementById('filterCategorySelect');
     this.prioritySelect = document.getElementById('filterPrioritySelect');
+    this.filterCard = document.querySelector('.filter-card');
+    this.btnFilterToggle = document.getElementById('btnFilterToggle');
 
     // Stats elements
     this.statTotal = document.getElementById('statTotalTasks');
@@ -127,6 +129,28 @@ class DailyPlanApp {
     this.searchBox?.addEventListener('input', (e) => {
       this.searchKeyword = e.target.value.trim().toLowerCase();
       this.renderTasks();
+    });
+
+    // Mở bộ lọc trên Mobile khi nhấn / focus vào ô tìm kiếm
+    this.searchBox?.addEventListener('focus', () => {
+      this.openMobileFilters();
+    });
+
+    this.searchBox?.addEventListener('click', () => {
+      this.openMobileFilters();
+    });
+
+    // Nút toggle mở / đóng bộ lọc trên Mobile
+    this.btnFilterToggle?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.toggleMobileFilters();
+    });
+
+    // Đóng bộ lọc trên Mobile khi chạm ra ngoài khu vực filter-card
+    document.addEventListener('click', (e) => {
+      if (this.filterCard && !this.filterCard.contains(e.target)) {
+        this.closeMobileFilters();
+      }
     });
 
     this.typeSelect?.addEventListener('change', (e) => {
@@ -260,6 +284,41 @@ class DailyPlanApp {
   closeMobileSidebar() {
     this.sidebar?.classList.remove('show-mobile');
     this.sidebarBackdrop?.classList.remove('active');
+  }
+
+  openMobileFilters() {
+    this.filterCard?.classList.add('filters-expanded');
+    this.btnFilterToggle?.classList.add('active');
+  }
+
+  closeMobileFilters() {
+    this.filterCard?.classList.remove('filters-expanded');
+    this.btnFilterToggle?.classList.remove('active');
+  }
+
+  toggleMobileFilters() {
+    if (this.filterCard?.classList.contains('filters-expanded')) {
+      this.closeMobileFilters();
+    } else {
+      this.openMobileFilters();
+    }
+  }
+
+  updateFilterIndicator() {
+    const hasFilter =
+      (this.searchKeyword && this.searchKeyword.length > 0) ||
+      this.filterType !== 'all' ||
+      this.filterCategory !== 'all' ||
+      this.filterPriority !== 'all' ||
+      this.filterStatusTab !== 'all';
+
+    if (this.btnFilterToggle) {
+      if (hasFilter) {
+        this.btnFilterToggle.classList.add('has-filter');
+      } else {
+        this.btnFilterToggle.classList.remove('has-filter');
+      }
+    }
   }
 
   shiftDay(offset) {
@@ -436,6 +495,7 @@ class DailyPlanApp {
   }
 
   renderTasks() {
+    this.updateFilterIndicator();
     const filteredTasks = this.getFilteredTasks();
 
     if (!this.taskListContainer) return;

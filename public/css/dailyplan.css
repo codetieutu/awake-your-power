@@ -40,13 +40,16 @@ body {
   width: 6px;
   height: 6px;
 }
+
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
 ::-webkit-scrollbar-thumb {
   background: #cbd5e1;
   border-radius: 9999px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: #94a3b8;
 }
@@ -563,6 +566,113 @@ body {
   flex-wrap: wrap;
 }
 
+.btn-filter-toggle {
+  display: none;
+}
+
+@media (max-width: 767.98px) {
+  .filter-card {
+    padding: 12px 14px;
+    gap: 0;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .search-box {
+    width: 100%;
+    min-width: 100%;
+  }
+
+  .search-input {
+    padding-right: 40px;
+  }
+
+  .btn-filter-toggle {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: transparent;
+    border: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #64748b;
+    cursor: pointer;
+    font-size: 0.95rem;
+    transition: all 0.15s;
+  }
+
+  .btn-filter-toggle:hover,
+  .btn-filter-toggle.active {
+    background: #eef2ff;
+    color: var(--primary);
+  }
+
+  .btn-filter-toggle.has-filter::after {
+    content: '';
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--primary);
+    border: 1.5px solid #ffffff;
+  }
+
+  /* Ẩn bộ lọc mặc định trên mobile */
+  .filters-group {
+    display: none;
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--border-color);
+  }
+
+  /* Khi nhấn vào ô tìm kiếm hoặc toggle mở */
+  .filter-card.filters-expanded .filters-group,
+  .filter-card:focus-within .filters-group {
+    display: flex;
+    animation: filterSlideDown 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .filter-select {
+    width: 100%;
+    padding: 9px 12px;
+    font-size: 0.86rem;
+  }
+
+  .tab-pills {
+    width: 100%;
+    display: flex;
+  }
+
+  .tab-pill-btn {
+    flex: 1;
+    text-align: center;
+    padding: 8px 6px;
+    font-size: 0.8rem;
+  }
+}
+
+@keyframes filterSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .filter-select {
   padding: 8px 12px;
   border: 1px solid var(--border-color);
@@ -878,9 +988,20 @@ body {
 }
 
 @keyframes pulseDot {
-  0% { transform: scale(0.95); opacity: 1; }
-  50% { transform: scale(1.4); opacity: 0.5; }
-  100% { transform: scale(0.95); opacity: 1; }
+  0% {
+    transform: scale(0.95);
+    opacity: 1;
+  }
+
+  50% {
+    transform: scale(1.4);
+    opacity: 0.5;
+  }
+
+  100% {
+    transform: scale(0.95);
+    opacity: 1;
+  }
 }
 
 .status-pending {
@@ -1035,7 +1156,8 @@ body {
   margin-bottom: 6px;
 }
 
-.form-control, .form-select {
+.form-control,
+.form-select {
   border-radius: 10px;
   border: 1px solid var(--border-color);
   padding: 9px 14px;
@@ -1044,7 +1166,8 @@ body {
   transition: all 0.15s;
 }
 
-.form-control:focus, .form-select:focus {
+.form-control:focus,
+.form-select:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
 }
@@ -1055,15 +1178,18 @@ body {
   .app-sidebar {
     width: var(--sidebar-collapsed-width);
   }
+
   .app-sidebar .brand-text,
   .app-sidebar .nav-section-title,
   .app-sidebar .sidebar-nav-link span,
   .app-sidebar .user-meta {
     display: none;
   }
+
   .app-sidebar .sidebar-nav-link {
     justify-content: center;
   }
+
   .app-main {
     padding: 20px;
   }
@@ -1078,14 +1204,17 @@ body {
     height: 100%;
     box-shadow: 4px 0 20px rgba(0, 0, 0, 0.15);
   }
+
   .app-sidebar.show-mobile {
     left: 0;
   }
+
   .app-sidebar .brand-text,
   .app-sidebar .sidebar-nav-link span,
   .app-sidebar .user-meta {
     display: block !important;
   }
+
   .app-sidebar .sidebar-nav-link {
     justify-content: flex-start;
   }
@@ -1098,6 +1227,7 @@ body {
     backdrop-filter: blur(2px);
     z-index: 1010;
   }
+
   .sidebar-backdrop.active {
     display: block;
   }
@@ -1121,12 +1251,15 @@ body {
   .timeline-container::before {
     left: 65px;
   }
+
   .timeline-time-col {
     width: 55px;
   }
+
   .time-start {
     font-size: 0.85rem;
   }
+
   .time-end {
     font-size: 0.72rem;
   }
@@ -1229,6 +1362,7 @@ body {
   .time-label-desktop {
     display: none !important;
   }
+
   .time-label-mobile {
     display: inline-block !important;
     font-size: 0.8rem;
@@ -1270,18 +1404,22 @@ body {
   align-items: center;
   gap: 4px;
 }
+
 .badge-type-time_block {
   background-color: #e0e7ff;
   color: #4338ca;
 }
+
 .badge-type-milestone {
   background-color: #fef3c7;
   color: #b45309;
 }
+
 .badge-type-goal {
   background-color: #e0f2fe;
   color: #0369a1;
 }
+
 .badge-type-project {
   background-color: #f3e8ff;
   color: #7e22ce;
@@ -1295,22 +1433,26 @@ body {
   border-radius: 10px;
   padding: 8px 12px;
 }
+
 .target-counter-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 6px;
 }
+
 .target-counter-text {
   font-size: 0.85rem;
   font-weight: 600;
   color: #0f172a;
 }
+
 .target-btn-group {
   display: flex;
   align-items: center;
   gap: 6px;
 }
+
 .btn-target-step {
   border: 1px solid #cbd5e1;
   background: #ffffff;
@@ -1327,17 +1469,20 @@ body {
   cursor: pointer;
   transition: all 0.15s ease;
 }
+
 .btn-target-step:hover {
   background: #4f46e5;
   color: #ffffff;
   border-color: #4f46e5;
 }
+
 .target-progress-track {
   height: 6px;
   background: #e2e8f0;
   border-radius: 3px;
   overflow: hidden;
 }
+
 .target-progress-fill {
   height: 100%;
   background: #0284c7;
@@ -1353,6 +1498,7 @@ body {
   border-radius: 10px;
   padding: 8px 12px;
 }
+
 .subtasks-header {
   display: flex;
   align-items: center;
@@ -1362,11 +1508,13 @@ body {
   color: #64748b;
   margin-bottom: 6px;
 }
+
 .subtasks-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
+
 .subtask-item {
   display: flex;
   align-items: center;
@@ -1375,16 +1523,19 @@ body {
   color: #334155;
   cursor: pointer;
 }
+
 .subtask-item.completed span {
   text-decoration: line-through;
   color: #94a3b8;
 }
+
 .subtask-checkbox {
   width: 14px;
   height: 14px;
   cursor: pointer;
   accent-color: var(--primary);
 }
+
 .subtasks-progress-bar {
   height: 5px;
   background: #e2e8f0;
@@ -1392,6 +1543,7 @@ body {
   overflow: hidden;
   margin-top: 8px;
 }
+
 .subtasks-progress-fill {
   height: 100%;
   background: #7c3aed;
