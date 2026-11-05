@@ -465,26 +465,26 @@ class DailyPlanApp {
 
       // 2. Ưu tiên
       const priorityMap = {
-        high: { label: 'Ưu tiên Cao', class: 'priority-high' },
-        medium: { label: 'Ưu tiên Trung bình', class: 'priority-medium' },
-        low: { label: 'Ưu tiên Thấp', class: 'priority-low' },
+        high: { label: 'Ưu tiên Cao', short: 'Cao', class: 'priority-high', icon: 'bi-flag-fill' },
+        medium: { label: 'Ưu tiên Trung bình', short: 'TB', class: 'priority-medium', icon: 'bi-flag' },
+        low: { label: 'Ưu tiên Thấp', short: 'Thấp', class: 'priority-low', icon: 'bi-flag' },
       };
       const prio = priorityMap[task.priority] || priorityMap.medium;
 
       // 3. Trạng thái
       const statusMap = {
-        happening: { label: 'Đang diễn ra', class: 'status-happening' },
-        pending: { label: 'Chờ thực hiện', class: 'status-pending' },
-        completed: { label: 'Đã hoàn thành', class: 'status-completed' },
+        happening: { label: 'Đang diễn ra', short: 'Đang làm', class: 'status-happening', icon: 'bi-play-circle-fill' },
+        pending: { label: 'Chờ thực hiện', short: 'Chờ', class: 'status-pending', icon: 'bi-hourglass-split' },
+        completed: { label: 'Đã hoàn thành', short: 'Xong', class: 'status-completed', icon: 'bi-check-circle-fill' },
       };
       const st = statusMap[task.status] || statusMap.pending;
 
       // 4. Loại Task Badge
       const typeBadgeMap = {
-        time_block: `<span class="badge-type badge-type-time_block"><i class="bi bi-clock-history"></i> Khung giờ</span>`,
-        milestone: `<span class="badge-type badge-type-milestone"><i class="bi bi-pin-map-fill"></i> Mốc giờ</span>`,
-        goal: `<span class="badge-type badge-type-goal"><i class="bi bi-bullseye"></i> Mục tiêu</span>`,
-        project: `<span class="badge-type badge-type-project"><i class="bi bi-folder-check"></i> Dự án lớn</span>`,
+        time_block: `<span class="badge-type badge-type-time_block" title="Khung giờ"><i class="bi bi-clock-history"></i> <span class="badge-text">Khung giờ</span></span>`,
+        milestone: `<span class="badge-type badge-type-milestone" title="Mốc thời gian"><i class="bi bi-pin-map-fill"></i> <span class="badge-text">Mốc thời gian</span></span>`,
+        goal: `<span class="badge-type badge-type-goal" title="Mục tiêu"><i class="bi bi-bullseye"></i> <span class="badge-text">Mục tiêu</span></span>`,
+        project: `<span class="badge-type badge-type-project" title="Dự án lớn"><i class="bi bi-folder-check"></i> <span class="badge-text">Dự án lớn</span></span>`,
       };
       const typeBadge = typeBadgeMap[task.type] || typeBadgeMap.time_block;
 
@@ -493,22 +493,29 @@ class DailyPlanApp {
       if (task.type === 'milestone') {
         timeColHtml = `
           <div class="time-start text-warning"><i class="bi bi-pin-map me-1"></i>${task.startTime || '--:--'}</div>
-          <div class="time-end">Mốc thời điểm</div>
+          <div class="time-end">
+            <span class="time-label-desktop">Mốc thời điểm</span>
+            <span class="time-label-mobile" title="Mốc thời điểm"><i class="bi bi-pin-map-fill"></i></span>
+          </div>
         `;
       } else if (task.type === 'goal') {
         timeColHtml = `
-          <div class="time-start text-info"><i class="bi bi-bullseye me-1"></i>Mục tiêu</div>
-          <div class="time-end">${task.deadline ? `Hạn: ${task.deadline}` : 'Trong ngày'}</div>
+          <div class="time-start text-info">
+            <i class="bi bi-bullseye me-1"></i><span class="time-label-desktop">Mục tiêu</span>
+          </div>
+          <div class="time-end">${task.deadline ? `<span class="time-label-desktop">Hạn: </span>${task.deadline}` : 'Trong ngày'}</div>
         `;
       } else if (task.type === 'project') {
         timeColHtml = `
-          <div class="time-start text-purple" style="color: #7e22ce;"><i class="bi bi-folder me-1"></i>Dự án</div>
-          <div class="time-end">${task.deadline ? `Hạn: ${task.deadline}` : 'Chia nhỏ'}</div>
+          <div class="time-start text-purple" style="color: #7e22ce;">
+            <i class="bi bi-folder me-1"></i><span class="time-label-desktop">Dự án</span>
+          </div>
+          <div class="time-end">${task.deadline ? `<span class="time-label-desktop">Hạn: </span>${task.deadline}` : 'Chia nhỏ'}</div>
         `;
       } else {
         timeColHtml = `
           <div class="time-start">${task.startTime || '--:--'}</div>
-          <div class="time-end">${task.endTime ? `đến ${task.endTime}` : ''}</div>
+          <div class="time-end">${task.endTime ? `<span class="time-label-desktop">đến </span>${task.endTime}` : ''}</div>
         `;
       }
 
@@ -599,20 +606,20 @@ class DailyPlanApp {
 
                 <div class="task-badges">
                   ${typeBadge}
-                  <span class="badge-category ${cat.class}">
-                    <i class="bi ${cat.icon}"></i> ${cat.label}
+                  <span class="badge-category ${cat.class}" title="${cat.label}">
+                    <i class="bi ${cat.icon}"></i> <span class="badge-text">${cat.label}</span>
                   </span>
-                  <span class="badge-priority ${prio.class}">
-                    ${prio.label}
+                  <span class="badge-priority ${prio.class}" title="${prio.label}">
+                    <i class="bi ${prio.icon}"></i> <span class="badge-text">${prio.label}</span><span class="badge-text-mobile">${prio.short}</span>
                   </span>
-                  <span class="badge-status ${st.class}">
-                    ${st.label}
+                  <span class="badge-status ${st.class}" title="${st.label}">
+                    <i class="bi ${st.icon}"></i> <span class="badge-text">${st.label}</span><span class="badge-text-mobile">${st.short}</span>
                   </span>
                   ${
                     task.remind
                       ? `
-                    <span class="badge-remind" title="Nhắc nhở qua Telegram">
-                      <i class="bi bi-bell-fill text-warning"></i> ${task.remindTime || 15}p (Telegram)
+                    <span class="badge-remind" title="Nhắc nhở qua Telegram: ${task.remindTime || 15} phút">
+                      <i class="bi bi-bell-fill text-warning"></i> <span class="badge-text">${task.remindTime || 15}p (Telegram)</span><span class="badge-text-mobile">${task.remindTime || 15}p</span>
                     </span>
                   `
                       : ''

@@ -821,6 +821,9 @@ body {
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .priority-high {
@@ -844,6 +847,17 @@ body {
   font-weight: 600;
   padding: 3px 8px;
   border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.badge-text-mobile {
+  display: none;
+}
+
+.time-label-mobile {
+  display: none;
 }
 
 .status-happening {
@@ -1161,6 +1175,63 @@ body {
     font-weight: 700;
     line-height: 1;
     white-space: nowrap;
+  }
+
+  /* ==================== HIỂN THỊ TASK TRÊN MOBILE ==================== */
+  /* Thay chữ loại công việc (khung giờ/mốc thời gian) và danh mục (công việc/cá nhân) thành icon */
+  .badge-type .badge-text,
+  .badge-category .badge-text {
+    display: none !important;
+  }
+
+  .badge-type,
+  .badge-category {
+    padding: 3px 6px;
+    font-size: 0.85rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    height: 24px;
+    border-radius: 6px;
+  }
+
+  .badge-type i,
+  .badge-category i {
+    margin: 0 !important;
+  }
+
+  /* Rút gọn nhãn ưu tiên, trạng thái, nhắc nhở trên mobile */
+  .badge-priority .badge-text,
+  .badge-status .badge-text,
+  .badge-remind .badge-text {
+    display: none !important;
+  }
+
+  .badge-priority .badge-text-mobile,
+  .badge-status .badge-text-mobile,
+  .badge-remind .badge-text-mobile {
+    display: inline !important;
+  }
+
+  .badge-priority,
+  .badge-status,
+  .badge-remind {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 6px;
+    height: 24px;
+    font-size: 0.72rem;
+  }
+
+  /* Cột thời gian bên trái trên mobile */
+  .time-label-desktop {
+    display: none !important;
+  }
+  .time-label-mobile {
+    display: inline-block !important;
+    font-size: 0.8rem;
   }
 }
 
