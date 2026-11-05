@@ -373,10 +373,13 @@ class DailyPlanApp {
           const deadlineDate = item.deadline ? new Date(item.deadline) : null;
           const remindDate = item.remind_time ? new Date(item.remind_time) : null;
 
-          let diffMinutes = 15;
-          if (startDate && remindDate) {
-            diffMinutes = Math.max(5, Math.round((startDate.getTime() - remindDate.getTime()) / 60000));
-          }
+          const isRemindBefore = item.remind !== undefined
+            ? Boolean(item.remind)
+            : (startDate && remindDate ? (startDate.getTime() - remindDate.getTime() >= 60000) : false);
+
+          const diffMinutes = item.remindTimeMinutes !== undefined
+            ? item.remindTimeMinutes
+            : (startDate && remindDate ? Math.round((startDate.getTime() - remindDate.getTime()) / 60000) : 15);
 
           return {
             id: item.id,
@@ -394,8 +397,8 @@ class DailyPlanApp {
             category: item.category || 'work',
             priority: item.priority || 'medium',
             status: item.status || 'pending',
-            remind: !!item.remind_time,
-            remindTime: String(diffMinutes),
+            remind: isRemindBefore,
+            remindTime: String(diffMinutes > 0 ? diffMinutes : 15),
             remind_sent: !!item.remind_sent,
           };
         });
@@ -675,15 +678,20 @@ class DailyPlanApp {
                   <span class="badge-status ${st.class}" title="${st.label}">
                     <i class="bi ${st.icon}"></i> <span class="badge-text">${st.label}</span><span class="badge-text-mobile">${st.short}</span>
                   </span>
-                  ${
-                    task.remind
-                      ? `
-                    <span class="badge-remind" title="Nhắc nhở qua Telegram: ${task.remindTime || 15} phút">
+                  ${task.remind
+          ? `
+                    <span class="badge-remind" title="Nhắc nhở qua Telegram: trước ${task.remindTime || 15} phút">
                       <i class="bi bi-bell-fill text-warning"></i> <span class="badge-text">${task.remindTime || 15}p (Telegram)</span><span class="badge-text-mobile">${task.remindTime || 15}p</span>
                     </span>
                   `
-                      : ''
-                  }
+          : (task.startTime || task.deadline)
+            ? `
+                    <span class="badge-remind opacity-75" title="Nhắc nhở qua Telegram: đúng giờ diễn ra">
+                      <i class="bi bi-bell text-secondary"></i> <span class="badge-text">Đúng giờ</span><span class="badge-text-mobile">0p</span>
+                    </span>
+                  `
+            : ''
+        }
                 </div>
               </div>
             </div>
@@ -787,7 +795,7 @@ class DailyPlanApp {
     this.taskPriorityInput.value = task.priority || 'medium';
     this.taskStatusInput.value = task.status || 'pending';
     this.taskRemindSwitch.checked = !!task.remind;
-    this.taskRemindTimeInput.value = task.remindTime || '15';
+    this.taskRemindTimeInput.value = (task.remindTime && task.remindTime !== '0') ? task.remindTime : '15';
 
     if (this.taskRemindTimeGroup) {
       this.taskRemindTimeGroup.style.display = task.remind ? 'block' : 'none';
@@ -847,7 +855,7 @@ class DailyPlanApp {
       priority: this.taskPriorityInput.value,
       status: this.taskStatusInput.value,
       remind: this.taskRemindSwitch.checked,
-      remindTimeMinutes: parseInt(this.taskRemindTimeInput.value, 10) || 15,
+      remindTimeMinutes: parseInt(this.taskRemindTimeInput.value, 10) || 0,
     };
 
     try {

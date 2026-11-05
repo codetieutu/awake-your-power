@@ -1,12 +1,10 @@
+import cron, { ScheduledTask } from "node-cron";
 import { config } from "../config/index.js";
 import prisma from "../config/prisma.js";
 
-// Biến lưu trữ Timer trong bộ nhớ (Dynamic In-Memory Timer)
-let currentTimer: NodeJS.Timeout | null = null;
-let nextScheduledTime: number | null = null;
-
-// Giới hạn delay tối đa của setTimeout trong Node.js (2^31 - 1 ms ~ 24.8 ngày)
-const MAX_TIMEOUT_MS = 2147483647;
+// Khóa chống chồng chéo khi worker polling đang chạy
+let isPolling = false;
+let pollingCronJob: ScheduledTask | null = null;
 
 /**
  * Gửi tin nhắn đến Telegram Bot qua HTTP API tới chat_id cụ thể của từng người dùng
@@ -57,12 +55,14 @@ export const sendTelegramMessage = async (
 /**
  * Định dạng nội dung tin nhắn nhắc nhở công việc đẹp mắt
  */
-export const formatTaskReminderMessage = (task: any, user: any): string => {
+export const formatTaskReminderMessage = (task: any, user: any, reminder?: any): string => {
   const categoryMap: Record<string, string> = {
     work: "💼 Công việc",
     study: "📚 Học tập",
     personal: "👤 Cá nhân",
     relax: "☕ Nghỉ ngơi",
+    sleep: "😴 Giấc ngủ",
+    wake_up: "⏰ Thức dậy",
   };
 
   const priorityMap: Record<string, string> = {
@@ -99,13 +99,27 @@ export const formatTaskReminderMessage = (task: any, user: any): string => {
     }
   }
 
-  const dateStr = formatDate(task.start || task.deadline || task.remind_time);
+  const dateStr = formatDate(task.start || task.deadline || reminder?.remind_at);
   const catText = categoryMap[task.category] || "💼 Công việc";
   const prioText = priorityMap[task.priority] || "🟡 Trung bình";
   const noteText = task.note ? task.note : "Không có ghi chú thêm.";
   const userName = user?.name || "Bạn";
 
-  return `🔔 <b>NHẮC NHỞ LỊCH TRÌNH - DAILYPLAN</b>
+  const targetTime = task.start || task.deadline;
+  const diffMinutes =
+    targetTime && reminder?.remind_at
+      ? Math.round((new Date(targetTime).getTime() - new Date(reminder.remind_at).getTime()) / 60000)
+      : (task.remind_offsets ? parseInt(task.remind_offsets, 10) : 0);
+
+  const isAdvanceReminder = diffMinutes > 0;
+  const header = isAdvanceReminder
+    ? `🔔 <b>NHẮC NHỞ: SẮP ĐẾN GIỜ (Trước ${diffMinutes} phút)</b>`
+    : `⏰ <b>NHẮC NHỞ: ĐÃ ĐẾN GIỜ THỰC HIỆN!</b>`;
+  const tipText = isAdvanceReminder
+    ? `<i>💡 Hãy chuẩn bị và hoàn thành công việc đúng tiến độ nhé!</i>`
+    : `<i>💡 Đã đến giờ diễn ra công việc. Chúc bạn thực hiện hiệu quả và đúng tiến độ!</i>`;
+
+  return `${header}
 ━━━━━━━━━━━━━━━━━━━━
 📌 <b>Công việc:</b> ${task.title}
 📅 <b>Ngày:</b> ${dateStr}
@@ -115,149 +129,220 @@ ${timeInfo}
 📝 <b>Ghi chú:</b> ${noteText}
 👤 <b>Người nhận:</b> ${userName}
 ━━━━━━━━━━━━━━━━━━━━
-<i>💡 Hãy chuẩn bị và hoàn thành công việc đúng tiến độ nhé!</i>`;
+${tipText}`;
 };
 
 /**
- * Xử lý gửi các công việc đã đến hạn nhắc nhở ngay tại thời điểm hiện tại
+ * Quét (Polling) và xử lý các bản ghi Reminder đến hạn trong cơ sở dữ liệu
  */
-export const processDueReminders = async (): Promise<void> => {
+export const pollAndSendDueReminders = async (): Promise<number> => {
+  if (isPolling) {
+    return 0;
+  }
+  isPolling = true;
+
   try {
     const now = new Date();
 
-    const dueTasks = await prisma.task.findMany({
+    // 1. Quét các reminder đến hạn (status = pending và remind_at <= now)
+    const dueReminders = await prisma.reminder.findMany({
       where: {
-        remind_time: {
-          not: null,
+        status: "pending",
+        remind_at: {
           lte: now,
         },
-        remind_sent: false,
-        status: {
-          notIn: ["completed", "deleted"]
-        },
-      },
-      include: {
-        schedule: {
-          include: {
-            user: true,
+        task: {
+          status: {
+            notIn: ["completed", "deleted"],
           },
         },
       },
-    });
-
-    if (dueTasks.length === 0) return;
-
-    console.log(`[Telegram] Đang xử lý ${dueTasks.length} công việc đến hạn nhắc nhở.`);
-
-    for (const task of dueTasks) {
-      const user = task.schedule?.user;
-      const userChatId = user?.telegram_chat_id;
-
-      if (!userChatId) {
-        console.warn(
-          `[Telegram] Người dùng "${user?.name}" (ID: ${user?.id}) chưa cài đặt telegram_chat_id trong tài khoản. Bỏ qua gửi.`
-        );
-      } else {
-        const message = formatTaskReminderMessage(task, user);
-        await sendTelegramMessage(userChatId, message);
-      }
-
-      // Đánh dấu đã xử lý để không gửi lặp lại
-      await prisma.task.update({
-        where: { id: task.id },
-        data: { remind_sent: true },
-      });
-    }
-  } catch (error) {
-    console.error("[Telegram] Lỗi khi xử lý nhắc nhở đến hạn:", error);
-  }
-};
-
-/**
- * LẬP LỊCH ĐỘNG (Dynamic Timer):
- * Tự động tìm công việc tiếp theo có mốc remind_time sớm nhất và đặt setTimeout đúng mốc đó.
- * Hoàn toàn không chạy vòng lặp polling 30s.
- */
-export const scheduleNextReminder = async (): Promise<void> => {
-  try {
-    // 1. Hủy Timer hiện tại nếu đang có
-    if (currentTimer) {
-      clearTimeout(currentTimer);
-      currentTimer = null;
-      nextScheduledTime = null;
-    }
-
-    // 2. Xử lý trước bất kỳ task nào đã đến hạn hoặc quá hạn
-    await processDueReminders();
-
-    // 3. Tìm duy nhất 1 công việc tiếp theo cần nhắc nhở trong tương lai
-    const nextTask = await prisma.task.findFirst({
-      where: {
-        remind_time: {
-          not: null,
-          gt: new Date(),
-        },
-        remind_sent: false,
-        status: {
-          notIn: ["completed", "deleted"]
+      include: {
+        task: {
+          include: {
+            schedule: {
+              include: {
+                user: true,
+              },
+            },
+          },
         },
       },
       orderBy: {
-        remind_time: "asc",
+        remind_at: "asc",
       },
-      include: {
-        schedule: {
-          include: {
-            user: true,
-          },
-        },
+      take: 50,
+    });
+
+    if (dueReminders.length === 0) {
+      return 0;
+    }
+
+    // 2. Chuyển trạng thái sang processing để tránh duplicate
+    const reminderIds = dueReminders.map((r) => r.id);
+    await prisma.reminder.updateMany({
+      where: {
+        id: { in: reminderIds },
+        status: "pending",
+      },
+      data: {
+        status: "processing",
       },
     });
 
-    // Nếu không còn công việc nào cần nhắc trong tương lai
-    if (!nextTask || !nextTask.remind_time) {
-      console.log("[Telegram Scheduler] 💤 Không có công việc nào cần nhắc nhở tiếp theo. Scheduler đang tạm nghỉ.");
-      return;
+    let sentCount = 0;
+
+    for (const reminder of dueReminders) {
+      const task = reminder.task;
+      const user = task?.schedule?.user;
+      const userChatId = user?.telegram_chat_id;
+
+      // Nếu task đã bị hủy/xong giữa chừng
+      if (!task || task.status === "completed" || task.status === "deleted") {
+        await prisma.reminder.update({
+          where: { id: reminder.id },
+          data: { status: "cancelled" },
+        });
+        continue;
+      }
+
+      if (!userChatId) {
+        console.warn(
+          `[Telegram Polling] Người dùng "${user?.name || "Không rõ"}" (ID: ${user?.id}) chưa cài đặt telegram_chat_id. Đánh dấu thất bại.`
+        );
+        await prisma.reminder.update({
+          where: { id: reminder.id },
+          data: { status: "failed" },
+        });
+        continue;
+      }
+
+      const message = formatTaskReminderMessage(task, user, reminder);
+      const success = await sendTelegramMessage(userChatId, message);
+
+      if (success) {
+        await prisma.reminder.update({
+          where: { id: reminder.id },
+          data: { status: "sent" },
+        });
+        sentCount++;
+      } else {
+        await prisma.reminder.update({
+          where: { id: reminder.id },
+          data: { status: "failed" },
+        });
+      }
     }
 
-    const now = Date.now();
-    const targetTime = nextTask.remind_time.getTime();
-    const delay = Math.max(0, targetTime - now);
-    const safeDelay = Math.min(delay, MAX_TIMEOUT_MS);
-
-    nextScheduledTime = targetTime;
-    const taskOwner = nextTask.schedule?.user?.name || "Người dùng";
-    const delaySeconds = Math.round(safeDelay / 1000);
-
-    console.log(
-      `[Telegram Scheduler] ⏱️ Đã hẹn giờ cho task "${nextTask.title}" (${taskOwner}) lúc ${nextTask.remind_time.toLocaleString("vi-VN")} (sau ${delaySeconds}s).`
-    );
-
-    // 4. Kích hoạt timer chính xác đến thời điểm đó
-    currentTimer = setTimeout(async () => {
-      console.log(`[Telegram Scheduler] ⏰ Đến giờ nhắc nhở cho task "${nextTask.title}"!`);
-      await scheduleNextReminder();
-    }, safeDelay);
+    return sentCount;
   } catch (error) {
-    console.error("[Telegram Scheduler] Lỗi khi lập lịch nhắc nhở tiếp theo:", error);
+    console.error("[Telegram Polling] Lỗi trong quá trình quét nhắc nhở:", error);
+    return 0;
+  } finally {
+    isPolling = false;
   }
 };
 
 /**
- * Được gọi mỗi khi có công việc được Tạo mới, Chỉnh sửa hoặc Xóa
- * để đồng bộ lại Timer ngay lập tức nếu cần.
+ * Kích hoạt quét tức thời (tùy chọn) khi có công việc mới được tạo/cập nhật
  */
 export const notifyTaskScheduleChanged = (): void => {
-  // Lập lịch lại trong tick tiếp theo
   setImmediate(() => {
-    scheduleNextReminder();
+    pollAndSendDueReminders().catch((err) => {
+      console.error("[Telegram Polling] Lỗi khi kích hoạt quét tức thì:", err);
+    });
   });
 };
 
 /**
- * Khởi động Scheduler khi server bật
+ * Tự động đồng bộ tạo reminder cho các task trong database chưa có reminder
+ * (Đảm bảo cả các task cũ hoặc task không chọn "nhắc trước" vẫn được nhắc khi đến giờ)
  */
-export const initTelegramReminderScheduler = async (): Promise<void> => {
-  console.log("🚀 [Telegram Scheduler] Khởi động trình hẹn giờ động (Dynamic In-Memory Timer) thành công!");
-  await scheduleNextReminder();
+export const backfillMissingReminders = async (): Promise<number> => {
+  try {
+    const now = new Date();
+    const thirtyMinsAgo = new Date(now.getTime() - 30 * 60 * 1000);
+
+    const tasksWithoutReminders = await prisma.task.findMany({
+      where: {
+        status: { notIn: ["completed", "deleted"] },
+        OR: [
+          { start: { gte: thirtyMinsAgo } },
+          { deadline: { gte: thirtyMinsAgo } },
+        ],
+        reminders: {
+          none: {
+            status: { in: ["pending", "processing", "sent"] },
+          },
+        },
+      },
+    });
+
+    if (tasksWithoutReminders.length === 0) {
+      return 0;
+    }
+
+    let createdCount = 0;
+    for (const task of tasksWithoutReminders) {
+      const targetTime = task.start || task.deadline;
+      if (!targetTime) continue;
+
+      const offsetMinutes = task.remind_offsets ? parseInt(task.remind_offsets, 10) : 0;
+      const remindAt =
+        offsetMinutes > 0
+          ? new Date(targetTime.getTime() - offsetMinutes * 60 * 1000)
+          : new Date(targetTime.getTime());
+
+      if (remindAt.getTime() >= thirtyMinsAgo.getTime()) {
+        await prisma.reminder.create({
+          data: {
+            task_id: task.id,
+            remind_at: remindAt,
+            status: "pending",
+            content: task.title,
+          },
+        });
+        createdCount++;
+      }
+    }
+
+    if (createdCount > 0) {
+      console.log(`[Telegram Polling] Đã tạo bổ sung ${createdCount} bản ghi nhắc nhở đúng giờ cho các công việc hiện có.`);
+    }
+
+    return createdCount;
+  } catch (error) {
+    console.error("[Telegram Polling] Lỗi khi tạo bổ sung nhắc nhở cho task cũ:", error);
+    return 0;
+  }
 };
+
+/**
+ * Khởi động Scheduler Polling quét định kỳ từ bảng Reminder
+ * Mặc định quét mỗi 30 giây (hoặc có thể cấu hình)
+ */
+export const initTelegramReminderPolling = (cronSchedule: string = "*/30 * * * * *"): void => {
+  console.log("🚀 [Telegram Reminder] Khởi động Reminder Polling Worker (mỗi 30 giây)...");
+
+  // Đồng bộ tạo reminder cho các task cũ chưa có bản ghi, sau đó quét lần đầu
+  backfillMissingReminders()
+    .then(() => pollAndSendDueReminders())
+    .catch((err) => {
+      console.error("[Telegram Polling] Lỗi khi khởi động polling:", err);
+    });
+
+  // Hủy cron job cũ nếu có
+  if (pollingCronJob) {
+    pollingCronJob.stop();
+  }
+
+  // Lập lịch polling định kỳ
+  pollingCronJob = cron.schedule(cronSchedule, async () => {
+    await pollAndSendDueReminders();
+  });
+};
+
+// Giữ lại alias để tương thích với code cũ
+export const initTelegramReminderScheduler = initTelegramReminderPolling;
+export const processDueReminders = pollAndSendDueReminders;
+export const scheduleNextReminder = pollAndSendDueReminders;

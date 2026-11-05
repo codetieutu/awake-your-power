@@ -1,3 +1,4 @@
+V2.1.2: 05-11-2025 11h10 UTC+7
 V2.1.1: 05-11-2026 10h30 UTCs+7
   - Chỉnh sửa hiển thị của tiến trình hoàn thành công việc gọn hơn trên điện thoại
   - Hiển thị các thuộc tính của task bằng các icon trên điện thoại
