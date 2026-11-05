@@ -30,7 +30,7 @@ enum TaskStatus {
   completed
   deleted
 }
-
+//
 enum Priority {
   low
   medium
@@ -42,6 +42,8 @@ enum Category {
   study
   personal
   relax
+  sleep
+  wake_up
 }
 
 enum TaskType {
@@ -49,6 +51,31 @@ enum TaskType {
   milestone
   goal
   project
+}
+
+enum ReminderStatus {
+  pending
+  processing
+  sent
+  failed
+  cancelled
+  deleted
+}
+
+model Reminder {
+  id            Int            @id @default(autoincrement())
+  task_id       Int            @map("task_id")
+  remind_at     DateTime       @map("remind_at")      // thời điểm cần gửi (UTC)
+  status        ReminderStatus @default(pending)
+  content       String?        @db.Text
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  task Task @relation(fields: [task_id], references: [id], onDelete: Cascade)
+
+  @@index([status, remind_at])                        // worker quét mốc đến hạn
+  @@index([task_id])                                  // sửa/xóa task thì xử lý reminder của nó
+  @@map("reminders")
 }
 
 model User {
@@ -103,8 +130,10 @@ model Task {
   start         DateTime?
   end           DateTime?
   deadline      DateTime?  @map("deadline")
-  remind_time   DateTime?  @map("remind_time")
-  remind_sent   Boolean    @default(false) @map("remind_sent")
+  repeat_rule   String?    @map("repeat_rule")   // "daily" | "weekly" | null
+  repeat_days   String?    @map("repeat_days")   // "1,3,5" (thứ 2, 4, 6) cho weekly
+  repeat_until  DateTime?  @map("repeat_until")
+  remind_offsets String?   @map("remind_offsets") 
   target_value  Int?       @default(1) @map("target_value")
   current_value Int?       @default(0) @map("current_value")
   unit          String?    @map("unit")
@@ -112,6 +141,7 @@ model Task {
   updatedAt     DateTime   @updatedAt @map("updated_at")
 
   schedule      Schedule   @relation(fields: [schedule_id], references: [id], onDelete: Cascade)
+  reminders  Reminder[]
   subtasks      Subtask[]
 
   @@map("tasks")
