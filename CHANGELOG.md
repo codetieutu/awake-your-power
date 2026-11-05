@@ -1,5 +1,7 @@
-V2.1.1: 04-11-2026
-  - Chỉnh sửa hiển thị của tiến trình hoàn thành công việc trên điện thoại
+V2.1.1: 05-11-2026 10h30 UTCs+7
+  - Chỉnh sửa hiển thị của tiến trình hoàn thành công việc gọn hơn trên điện thoại
+  - Hiển thị các thuộc tính của task bằng các icon trên điện thoại
+  - Ẩn các filter khi không tìm kiếm trên điện thoại
 V2.1.0:
   - Thêm bảng permission ghi lại các quyền truy cập
   - Thêm trang admin với các chức năng:

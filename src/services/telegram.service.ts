@@ -133,7 +133,7 @@ export const processDueReminders = async (): Promise<void> => {
         },
         remind_sent: false,
         status: {
-          not: "completed",
+          notIn: ["completed", "deleted"]
         },
       },
       include: {
@@ -199,7 +199,7 @@ export const scheduleNextReminder = async (): Promise<void> => {
         },
         remind_sent: false,
         status: {
-          not: "completed",
+          notIn: ["completed", "deleted"]
         },
       },
       orderBy: {
