@@ -1,4 +1,5 @@
 import prisma from "../config/prisma.js";
+import { ReminderCreateWithoutTaskInput } from "../generated/prisma/models.js";
 import { CreateTaskDTO, UpdateTaskDTO } from "../types/task.types.js";
 import { getOrCreateScheduleForDate } from "./schedule.service.js";
 import { notifyTaskScheduleChanged } from "./telegram.service.js";
@@ -164,43 +165,29 @@ export const createNewTask = async (userId: number, taskData: CreateTaskDTO) => 
   const deadlineDate = taskData.deadline ? new Date(taskData.deadline) : null;
 
   // 3. Tính toán thời điểm nhắc nhở và tạo Reminder
-  let remindAt: Date | null = null;
-  let remindOffset: string | null = taskData.remind_offsets || null;
-
+  const minutesBefore = taskData.remind
+    ? (taskData.remindTimeMinutes !== undefined ? taskData.remindTimeMinutes : 15)
+    : 0;
   const targetTime = startDate || deadlineDate;
+  const remindData: ReminderCreateWithoutTaskInput[] = [];
 
   if (targetTime) {
-    if (taskData.remind) {
-      // Người dùng bật "Nhắc nhở trước khi bắt đầu"
-      const minutesBefore = taskData.remindTimeMinutes !== undefined ? taskData.remindTimeMinutes : 15;
-      remindAt = new Date(targetTime.getTime() - minutesBefore * 60 * 1000);
-      remindOffset = String(minutesBefore);
-    } else if (taskData.remind_time) {
-      // Truyền mốc remind_time cụ thể
-      remindAt = new Date(taskData.remind_time);
-      remindOffset = taskData.remind_offsets || "0";
-    } else {
-      // MẶC ĐỊNH: Không bật nhắc nhở trước thì VẪN ĐƯỢC nhắc nhở khi đến giờ!
-      remindAt = new Date(targetTime.getTime());
-      remindOffset = "0";
-    }
+    const remindAt = new Date(targetTime.getTime() - minutesBefore * 60 * 1000);
+    remindData.push({
+      remind_at: remindAt,
+      status: "pending",
+      content: taskData.type === "time_block" ? `${taskData.title} (Bắt đầu)` : taskData.title,
+    });
   }
 
-  // 4. Chuẩn bị danh sách Subtasks (nếu có)
-  const subtasksData = Array.isArray(taskData.subtasks)
-    ? taskData.subtasks
-      .map((st, index) => {
-        if (typeof st === "string") {
-          return { title: st.trim(), order: index, is_completed: false };
-        }
-        return {
-          title: (st.title || "").trim(),
-          order: st.order ?? index,
-          is_completed: Boolean(st.is_completed),
-        };
-      })
-      .filter((st) => st.title.length > 0)
-    : [];
+  // Với time_block: tạo thêm nhắc nhở vào lúc kết thúc nếu có endDate
+  if (taskData.type === "time_block" && endDate) {
+    remindData.push({
+      remind_at: endDate,
+      status: "pending",
+      content: `${taskData.title} (Kết thúc)`,
+    });
+  }
 
   const newTask = await prisma.task.create({
     data: {
@@ -214,38 +201,23 @@ export const createNewTask = async (userId: number, taskData: CreateTaskDTO) => 
       start: startDate,
       end: endDate,
       deadline: deadlineDate,
-      remind_offsets: remindOffset,
+      remind_offsets: minutesBefore.toString(),
       repeat_rule: taskData.repeat_rule || null,
       repeat_days: taskData.repeat_days || null,
       repeat_until: taskData.repeat_until ? new Date(taskData.repeat_until) : null,
       target_value: taskData.target_value !== undefined ? taskData.target_value : 1,
       current_value: taskData.current_value !== undefined ? taskData.current_value : 0,
       unit: taskData.unit || null,
-      ...(subtasksData.length > 0
-        ? {
-          subtasks: {
-            create: subtasksData,
-          },
-        }
-        : {}),
-      ...(remindAt
+
+      ...(remindData.length > 0
         ? {
           reminders: {
-            create: [
-              {
-                remind_at: remindAt,
-                status: "pending",
-                content: taskData.title,
-              },
-            ],
+            create: remindData,
           },
         }
         : {}),
     },
     include: {
-      subtasks: {
-        orderBy: { order: "asc" },
-      },
       reminders: {
         where: { status: { not: "deleted" } },
         orderBy: { remind_at: "asc" },
@@ -318,6 +290,8 @@ export const updateExistingTask = async (
   }
 
   // Xử lý Reminder
+  const taskType = updateData.type || existing.type;
+  const taskTitle = updateData.title || existing.title;
   const targetTime = startDate || deadlineDate;
   let newRemindOffset = updateData.remind_offsets !== undefined ? updateData.remind_offsets : existing.remind_offsets;
   let shouldUpdateReminder = false;
@@ -356,6 +330,15 @@ export const updateExistingTask = async (
     shouldUpdateReminder = true;
   }
 
+  // Nếu có thay đổi mốc giờ kết thúc của time_block
+  if (updateData.end !== undefined && taskType === "time_block") {
+    shouldUpdateReminder = true;
+    if (!newRemindAt && targetTime) {
+      const minutesBefore = existing.remind_offsets ? parseInt(existing.remind_offsets, 10) : 0;
+      newRemindAt = new Date(targetTime.getTime() - minutesBefore * 60 * 1000);
+    }
+  }
+
   if (shouldUpdateReminder) {
     // Xóa/hủy các reminder pending cũ của task này
     await prisma.reminder.deleteMany({
@@ -365,14 +348,35 @@ export const updateExistingTask = async (
       },
     });
 
+    const remindersToCreate: Array<{
+      task_id: number;
+      remind_at: Date;
+      status: "pending";
+      content: string;
+    }> = [];
+
     if (newRemindAt) {
-      await prisma.reminder.create({
-        data: {
-          task_id: id,
-          remind_at: newRemindAt,
-          status: "pending",
-          content: updateData.title || existing.title,
-        },
+      remindersToCreate.push({
+        task_id: id,
+        remind_at: newRemindAt,
+        status: "pending",
+        content: taskType === "time_block" ? `${taskTitle} (Bắt đầu)` : taskTitle,
+      });
+    }
+
+    // Với time_block: tạo thêm nhắc nhở kết thúc nếu có endDate
+    if (taskType === "time_block" && endDate) {
+      remindersToCreate.push({
+        task_id: id,
+        remind_at: endDate,
+        status: "pending",
+        content: `${taskTitle} (Kết thúc)`,
+      });
+    }
+
+    if (remindersToCreate.length > 0) {
+      await prisma.reminder.createMany({
+        data: remindersToCreate,
       });
     }
   }

@@ -37,6 +37,7 @@ export const sendTelegramMessage = async (
         text,
         parse_mode: "HTML",
       }),
+      signal: AbortSignal.timeout(10000),
     });
 
     const data = await response.json();
@@ -55,83 +56,105 @@ export const sendTelegramMessage = async (
 /**
  * Định dạng nội dung tin nhắn nhắc nhở công việc đẹp mắt
  */
-export const formatTaskReminderMessage = (task: any, user: any, reminder?: any): string => {
-  const categoryMap: Record<string, string> = {
-    work: "💼 Công việc",
-    study: "📚 Học tập",
-    personal: "👤 Cá nhân",
-    relax: "☕ Nghỉ ngơi",
-    sleep: "😴 Giấc ngủ",
-    wake_up: "⏰ Thức dậy",
-  };
+const escapeHtml = (s: unknown): string =>
+  String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-  const priorityMap: Record<string, string> = {
-    high: "🔴 Cao",
-    medium: "🟡 Trung bình",
-    low: "🟢 Thấp",
-  };
+const TZ = "Asia/Ho_Chi_Minh";
 
-  const formatTime = (d: Date | null) => {
-    if (!d) return "--:--";
-    const date = new Date(d);
-    return date.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
-  };
+const categoryMap: Record<string, string> = {
+  work: "💼 Công việc",
+  study: "📚 Học tập",
+  personal: "👤 Cá nhân",
+  relax: "☕ Nghỉ ngơi",
+  sleep: "😴 Giấc ngủ",
+  wake_up: "⏰ Thức dậy",
+};
 
-  const formatDate = (d: Date | null) => {
-    if (!d) return "";
-    const date = new Date(d);
-    return date.toLocaleDateString("vi-VN");
-  };
+const priorityMap: Record<string, string> = {
+  high: "🔴 Cao",
+  medium: "🟡 Trung bình",
+  low: "🟢 Thấp",
+};
 
-  let timeInfo = `⏰ <b>Khung giờ:</b> ${formatTime(task.start)} - ${formatTime(task.end)}`;
-  if (task.type === "milestone") {
-    timeInfo = `⏰ <b>Thời điểm diễn ra:</b> ${formatTime(task.start)}`;
-  } else if (task.type === "goal") {
-    const unitText = task.unit ? ` ${task.unit}` : "";
-    timeInfo = `🎯 <b>Mục tiêu:</b> ${task.current_value || 0}/${task.target_value || 1}${unitText}`;
-    if (task.deadline) {
-      timeInfo += ` (Hạn chót: ${formatTime(task.deadline)})`;
-    }
-  } else if (task.type === "project") {
-    timeInfo = `📁 <b>Dự án:</b> Công việc tổng hợp`;
-    if (task.deadline) {
-      timeInfo += ` (Hạn chót: ${formatTime(task.deadline)})`;
-    }
+const formatTime = (d?: Date | string | null): string =>
+  d
+    ? new Date(d).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", timeZone: TZ })
+    : "--:--";
+
+const formatDate = (d?: Date | string | null): string =>
+  d
+    ? new Date(d).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", timeZone: TZ })
+    : "";
+
+const formatCountdown = (min: number): string => {
+  if (min >= 1440) return `${Math.floor(min / 1440)} NGÀY`;
+  if (min >= 60) {
+    const h = Math.floor(min / 60);
+    const m = min % 60;
+    return m ? `${h} GIỜ ${m} PHÚT` : `${h} GIỜ`;
   }
+  return `${min} PHÚT`;
+};
 
-  const dateStr = formatDate(task.start || task.deadline || reminder?.remind_at);
-  const catText = categoryMap[task.category] || "💼 Công việc";
-  const prioText = priorityMap[task.priority] || "🟡 Trung bình";
-  const noteText = task.note ? task.note : "Không có ghi chú thêm.";
-  const userName = user?.name || "Bạn";
+export const formatTaskReminderMessage = (task: any, _user?: any, reminder?: any): string => {
+  const isEndReminder =
+    task.type === "time_block" &&
+    task.end &&
+    reminder?.remind_at &&
+    (Math.abs(new Date(reminder.remind_at).getTime() - new Date(task.end).getTime()) < 60000 ||
+      (typeof reminder.content === "string" && reminder.content.toLowerCase().includes("kết thúc")));
 
-  const targetTime = task.start || task.deadline;
+  const targetTime = isEndReminder ? task.end : (task.start || task.deadline);
+
+  // Số phút còn lại tính từ lúc nhắc đến lúc diễn ra
   const diffMinutes =
     targetTime && reminder?.remind_at
       ? Math.round((new Date(targetTime).getTime() - new Date(reminder.remind_at).getTime()) / 60000)
-      : (task.remind_offsets ? parseInt(task.remind_offsets, 10) : 0);
+      : task.remind_offsets
+        ? parseInt(task.remind_offsets, 10) || 0
+        : 0;
 
-  const isAdvanceReminder = diffMinutes > 0;
-  const header = isAdvanceReminder
-    ? `🔔 <b>NHẮC NHỞ: SẮP ĐẾN GIỜ (Trước ${diffMinutes} phút)</b>`
-    : `⏰ <b>NHẮC NHỞ: ĐÃ ĐẾN GIỜ THỰC HIỆN!</b>`;
-  const tipText = isAdvanceReminder
-    ? `<i>💡 Hãy chuẩn bị và hoàn thành công việc đúng tiến độ nhé!</i>`
-    : `<i>💡 Đã đến giờ diễn ra công việc. Chúc bạn thực hiện hiệu quả và đúng tiến độ!</i>`;
+  const isAdvance = diffMinutes > 0;
+  const nowLabel =
+    task.type === "milestone" ? "ĐẾN GIỜ" : !task.start && task.deadline ? "ĐẾN HẠN" : "BẮT ĐẦU NGAY";
 
-  return `${header}
-━━━━━━━━━━━━━━━━━━━━
-📌 <b>Công việc:</b> ${task.title}
-📅 <b>Ngày:</b> ${dateStr}
-${timeInfo}
-🏷️ <b>Danh mục:</b> ${catText}
-🎯 <b>Độ ưu tiên:</b> ${prioText}
-📝 <b>Ghi chú:</b> ${noteText}
-👤 <b>Người nhận:</b> ${userName}
-━━━━━━━━━━━━━━━━━━━━
-${tipText}`;
+  // Dòng 1: đếm ngược + thời điểm
+  const header = isEndReminder
+    ? `🏁 <b>HẾT GIỜ / KẾT THÚC</b> · ${formatTime(task.end)}`
+    : isAdvance
+      ? `⏳ <b>CÒN ${formatCountdown(diffMinutes)}</b> · ${formatTime(targetTime)}`
+      : `▶️ <b>${nowLabel}</b> · ${formatTime(targetTime)}`;
+
+  // Dòng 3: thông tin thời gian theo loại task
+  const dateStr = formatDate(task.start || task.deadline || reminder?.remind_at);
+  let timeLine: string;
+  if (task.type === "milestone") {
+    timeLine = `📍 ${dateStr}`;
+  } else if (task.type === "goal") {
+    const unit = task.unit ? ` ${escapeHtml(task.unit)}` : "";
+    timeLine = `🎯 ${task.current_value || 0}/${task.target_value || 1}${unit}`;
+    if (task.deadline) timeLine += ` · hạn ${formatTime(task.deadline)} ${dateStr}`;
+  } else if (task.type === "project") {
+    timeLine = `📁 Dự án`;
+    if (task.deadline) timeLine += ` · hạn ${formatTime(task.deadline)} ${dateStr}`;
+  } else {
+    timeLine = `🕑 ${formatTime(task.start)} – ${formatTime(task.end)} · ${dateStr}`;
+  }
+
+  const cat = categoryMap[task.category] || categoryMap.work;
+  const prio = priorityMap[task.priority] || priorityMap.medium;
+
+  const statusSuffix = isEndReminder ? " · ✅ Đã hoàn thành" : "";
+  const lines = [
+    header,
+    `<b>${escapeHtml(task.title)}</b>`,
+    timeLine,
+    `${cat} · ${prio}${statusSuffix}`,
+  ];
+  lines.push(`📝 ${escapeHtml(task.note) || "không có ghi chú"}`);
+
+  return lines.join("\n");
 };
-
 /**
  * Quét (Polling) và xử lý các bản ghi Reminder đến hạn trong cơ sở dữ liệu
  */
@@ -204,6 +227,27 @@ export const pollAndSendDueReminders = async (): Promise<number> => {
           data: { status: "cancelled" },
         });
         continue;
+      }
+      // 1. Tự động đánh dấu hoàn thành milestone khi đã ĐẾN GIỜ (start <= now)
+      if (task.type === "milestone" && task.start && new Date(task.start) <= now) {
+        await prisma.task.updateMany({
+          where: {
+            id: task.id,
+            status: { notIn: ["completed", "deleted"] },
+          },
+          data: { status: "completed" },
+        });
+      }
+
+      // 2. Tự động đánh dấu hoàn thành time_block khi đã ĐẾN / QUÁ GIỜ KẾT THÚC (end <= now)
+      if (task.type === "time_block" && task.end && new Date(task.end) <= now) {
+        await prisma.task.updateMany({
+          where: {
+            id: task.id,
+            status: { notIn: ["completed", "deleted"] },
+          },
+          data: { status: "completed" },
+        });
       }
 
       if (!userChatId) {
@@ -299,7 +343,20 @@ export const backfillMissingReminders = async (): Promise<number> => {
             task_id: task.id,
             remind_at: remindAt,
             status: "pending",
-            content: task.title,
+            content: task.type === "time_block" ? `${task.title} (Bắt đầu)` : task.title,
+          },
+        });
+        createdCount++;
+      }
+
+      // Tạo thêm reminder kết thúc cho time_block nếu có end
+      if (task.type === "time_block" && task.end && new Date(task.end).getTime() >= thirtyMinsAgo.getTime()) {
+        await prisma.reminder.create({
+          data: {
+            task_id: task.id,
+            remind_at: new Date(task.end),
+            status: "pending",
+            content: `${task.title} (Kết thúc)`,
           },
         });
         createdCount++;
@@ -307,7 +364,7 @@ export const backfillMissingReminders = async (): Promise<number> => {
     }
 
     if (createdCount > 0) {
-      console.log(`[Telegram Polling] Đã tạo bổ sung ${createdCount} bản ghi nhắc nhở đúng giờ cho các công việc hiện có.`);
+      console.log(`[Telegram Polling] Đã tạo bổ sung ${createdCount} bản ghi nhắc nhở cho các công việc hiện có.`);
     }
 
     return createdCount;
@@ -336,10 +393,26 @@ export const initTelegramReminderPolling = (cronSchedule: string = "*/30 * * * *
     pollingCronJob.stop();
   }
 
-  // Lập lịch polling định kỳ
-  pollingCronJob = cron.schedule(cronSchedule, async () => {
-    await pollAndSendDueReminders();
-  });
+  // Lập lịch polling định kỳ với cấu hình chống cảnh báo ảo và tự bù giờ
+  pollingCronJob = cron.schedule(
+    cronSchedule,
+    async () => {
+      await pollAndSendDueReminders();
+    },
+    {
+      noOverlap: true,
+      suppressMissedWarning: true,
+    } as any
+  );
+
+  // Lắng nghe sự kiện missed để tự động bù giờ ngay khi máy tỉnh lại (sau Sleep) hoặc hết nghẽn CPU
+  if (pollingCronJob && typeof (pollingCronJob as any).on === "function") {
+    (pollingCronJob as any).on("execution:missed", () => {
+      pollAndSendDueReminders().catch((err) => {
+        console.error("[Telegram Polling] Lỗi khi xử lý bù giờ sau missed execution:", err);
+      });
+    });
+  }
 };
 
 // Giữ lại alias để tương thích với code cũ

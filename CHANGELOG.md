@@ -1,8 +1,17 @@
-V2.1.2: 05-11-2025 11h10 UTC+7
-V2.1.1: 05-11-2026 10h30 UTCs+7
+V2.1.3:
+  - Task type milestone tự đánh dấu hoàn thành khi đến giờ
+  - task time_block có 2 lần nhắc nhở vào lúc bắt đầu và kết thúc và đánh dấu hoàn thành
+  - Thay đổi format tin nhắc nhắc nhở tập trung vào sự gọn gàng để tiếp nhận nhanh thông tín
+
+V2.1.2: 05-11-2025 22h30 UTC+7
+  - Thay đổi cấu trúc code, thực hiện polling để quét mỗi 30s thay vì lấy task gần nhất rồi đặt settimeout
+  - Tách ra 1 bảng reminder để lưu các nhắc nhở thay vì lưu trong t
+
+V2.1.1: 05-11-2026 11h10 UTCs+7
   - Chỉnh sửa hiển thị của tiến trình hoàn thành công việc gọn hơn trên điện thoại
   - Hiển thị các thuộc tính của task bằng các icon trên điện thoại
   - Ẩn các filter khi không tìm kiếm trên điện thoại
+
 V2.1.0:
   - Thêm bảng permission ghi lại các quyền truy cập
   - Thêm trang admin với các chức năng:
