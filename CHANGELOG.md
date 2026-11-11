@@ -1,3 +1,8 @@
+V2.2.0:
+  - Cập nhật giao diện web tối ưu cho việc hiểu thị công việc cần làm
+  - Giảm bớt các chi tiết thừa
+  - Tách phần mục tiêu - dự án ra riêng
+  - Task goal tự đánh giá giá timeout khi hết giờ + hiệu ứng timeout trên UI
 
 V2.1.3: 06-11-2026 17h30
   - Task type milestone tự đánh dấu hoàn thành khi đến giờ
