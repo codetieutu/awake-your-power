@@ -52,7 +52,13 @@ export const mapTaskWithReminderCompat = (task: any) => {
   };
 };
 
-export const getAllTasks = async (userId: number, dateStr?: string, scheduleId?: number) => {
+export const getAllTasks = async (
+  userId: number,
+  dateStr?: string,
+  scheduleId?: number,
+  fromStr?: string,
+  toStr?: string
+) => {
   const includeOptions = {
     subtasks: {
       orderBy: { order: "asc" as const },
@@ -76,6 +82,27 @@ export const getAllTasks = async (userId: number, dateStr?: string, scheduleId?:
         status: { not: "deleted" },
         schedule: {
           user_id: userId,
+        },
+      },
+      include: includeOptions,
+      orderBy: {
+        start: "asc",
+      },
+    });
+  } else if (fromStr && toStr) {
+    const fromDate = new Date(`${fromStr}T00:00:00.000Z`);
+    const toNextDate = new Date(`${toStr}T00:00:00.000Z`);
+    toNextDate.setDate(toNextDate.getDate() + 1);
+
+    tasks = await prisma.task.findMany({
+      where: {
+        status: { not: "deleted" },
+        schedule: {
+          user_id: userId,
+          datetime: {
+            gte: fromDate,
+            lt: toNextDate,
+          },
         },
       },
       include: includeOptions,
@@ -256,6 +283,12 @@ export const updateExistingTask = async (
     throw new Error("Không tìm thấy công việc hoặc bạn không có quyền sửa công việc này");
   }
 
+  if (existing.status === "timeout" && updateData.status === "completed") {
+    const error: any = new Error("Mục tiêu đã hết thời gian (timeout), không thể chuyển thành hoàn thành");
+    error.statusCode = 400;
+    throw error;
+  }
+
   const dateStr =
     updateData.date ||
     existing.start?.toISOString().split("T")[0] ||
@@ -426,6 +459,12 @@ export const toggleTaskCompletion = async (id: number, userId: number) => {
     throw new Error("Không tìm thấy công việc");
   }
 
+  if (existing.status === "timeout") {
+    const error: any = new Error("Mục tiêu đã hết thời gian (timeout), không thể chuyển thành hoàn thành");
+    error.statusCode = 400;
+    throw error;
+  }
+
   const newStatus = existing.status === "completed" ? "pending" : "completed";
   const updated = await prisma.task.update({
     where: { id },
@@ -501,6 +540,12 @@ export const incrementTaskTarget = async (id: number, userId: number, delta: num
   const task = await getTaskById(id, userId);
   if (!task) {
     throw new Error("Không tìm thấy công việc hoặc bạn không có quyền");
+  }
+
+  if (task.status === "timeout") {
+    const error: any = new Error("Mục tiêu đã hết thời gian (timeout), không thể thay đổi tiến độ hoặc chuyển thành hoàn thành");
+    error.statusCode = 400;
+    throw error;
   }
 
   const newCurrent = Math.max(0, (task.current_value || 0) + delta);

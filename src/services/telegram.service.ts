@@ -249,6 +249,15 @@ export const pollAndSendDueReminders = async (): Promise<number> => {
           data: { status: "completed" },
         });
       }
+      if (task.type === "goal" && task.deadline && new Date(task.deadline) <= now) {
+        await prisma.task.updateMany({
+          where: {
+            id: task.id,
+            status: { notIn: ["completed", "deleted"] }
+          },
+          data: { status: "timeout" }
+        })
+      }
 
       if (!userChatId) {
         console.warn(

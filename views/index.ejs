@@ -66,8 +66,8 @@
           <span>Hồ sơ cá nhân</span>
         </a>
         <% if (typeof hasAdminAccess !== 'undefined' && hasAdminAccess) { %>
-          <a href="/admin" class="sidebar-nav-link text-primary fw-medium">
-            <i class="bi bi-shield-lock-fill text-primary"></i>
+          <a href="/admin" class="sidebar-nav-link">
+            <i class="bi bi-shield"></i>
             <span>Trang Quản trị</span>
           </a>
         <% } %>
@@ -112,118 +112,146 @@
           </div>
         </div>
 
-        <div class="d-flex align-items-center gap-3 flex-wrap">
-          <!-- Điều hướng mốc ngày (Date Navigator) -->
-          <div class="date-navigator">
-            <button class="date-nav-btn" id="btnPrevDay" title="Ngày hôm trước">
+        <div class="d-flex align-items-center gap-2 flex-wrap header-right-actions">
+          <!-- Thanh 7 ngày điều hướng (7-Day Strip Navigator) -->
+          <div class="week-navigator-wrapper d-flex align-items-center gap-1">
+            <button class="date-nav-btn" id="btnPrevWeek" title="Tuần trước">
               <i class="bi bi-chevron-left"></i>
             </button>
-            <input type="date" class="date-picker-input" id="selectedDateInput">
-            <button class="date-nav-btn" id="btnNextDay" title="Ngày kế tiếp">
+            <div class="week-strip" id="weekStripContainer">
+              <!-- Render tự động 7 ngày T2 -> CN bằng JS -->
+            </div>
+            <button class="date-nav-btn" id="btnNextWeek" title="Tuần kế tiếp">
               <i class="bi bi-chevron-right"></i>
             </button>
-            <button class="btn-today" id="btnToday">Hôm nay</button>
+            <button class="btn-today ms-1" id="btnToday">Hôm nay</button>
+            <!-- Nút chọn ngày xa -->
+            <button class="date-nav-btn ms-1" id="btnOpenCalendarPicker" title="Chọn ngày khác">
+              <i class="bi bi-calendar-event"></i>
+            </button>
+            <input type="date" class="visually-hidden" id="selectedDateInput">
           </div>
 
           <!-- Nút thêm công việc nổi bật -->
-          <button class="btn-add-task" onclick="app.openAddModal()">
+          <button class="btn-add-task ms-auto ms-sm-0" onclick="app.openAddModal()">
             <i class="bi bi-plus-lg fs-6"></i>
             <span>Thêm công việc</span>
           </button>
         </div>
       </header>
 
-      <!-- ==================== THẺ THỐNG KÊ (STATS CARDS) ==================== -->
-      <section class="stats-grid">
-        <div class="stat-card" title="Tổng công việc">
-          <div class="stat-icon total">
-            <i class="bi bi-list-check"></i>
-          </div>
-          <div class="stat-details">
-            <div class="stat-label">Tổng công việc</div>
-            <div class="stat-value" id="statTotalTasks">0</div>
-          </div>
-        </div>
-
-        <div class="stat-card" title="Đã hoàn thành">
-          <div class="stat-icon completed">
-            <i class="bi bi-check-circle"></i>
-          </div>
-          <div class="stat-details">
-            <div class="stat-label">Đã hoàn thành</div>
-            <div class="stat-value text-success" id="statCompletedTasks">0</div>
-          </div>
-        </div>
-
-        <div class="stat-card" title="Chờ thực hiện">
-          <div class="stat-icon pending">
-            <i class="bi bi-hourglass-split"></i>
-          </div>
-          <div class="stat-details">
-            <div class="stat-label">Chờ thực hiện</div>
-            <div class="stat-value text-warning" id="statPendingTasks">0</div>
-          </div>
-        </div>
-
-        <div class="stat-card" title="Tỷ lệ hoàn thành">
-          <div class="stat-icon rate">
-            <i class="bi bi-graph-up-arrow"></i>
-          </div>
-          <div class="stat-details">
-            <div class="stat-label">Tỷ lệ hoàn thành</div>
-            <div class="stat-value text-primary" id="statCompletionRate">0%</div>
-            <div class="stat-progress">
-              <div class="stat-progress-bar" id="statProgressBar" style="width: 0%;"></div>
+      <!-- ==================== THỐNG KÊ TIẾN ĐỘ & VIỆC TIẾP THEO (GỘP 1 HÀNG) ==================== -->
+      <section class="top-overview-row mb-3" id="topOverviewRow">
+        <!-- Nửa trái: Thống kê tiến độ -->
+        <div class="overview-stats-col">
+          <div class="d-flex align-items-center justify-content-between mb-1">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-check2-circle text-primary"></i>
+              <span class="stats-bar-text small">
+                <b id="statCompletedTasks">0</b>/<b id="statTotalTasks">0</b> hoàn thành · <b id="statCompletionRate" class="text-primary">0%</b>
+              </span>
             </div>
+            <span class="stats-pending-hint text-muted small">
+              Còn <span id="statPendingTasks">0</span> việc chưa xong
+            </span>
+          </div>
+          <div class="stats-bar-track">
+            <div class="stats-bar-fill" id="statProgressBar" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <!-- Nửa phải: Dòng việc tiếp theo -->
+        <div class="overview-next-col" id="nextTaskBanner" style="display: none;">
+          <div class="d-flex align-items-center gap-2 text-truncate">
+            <span class="badge bg-primary-subtle text-primary fw-bold px-2 py-1 flex-shrink-0">Tiếp theo</span>
+            <span class="next-task-content text-truncate small">
+              <span id="nextTaskTitle" class="fw-semibold"></span> lúc <span id="nextTaskTime" class="fw-bold text-primary"></span>
+            </span>
           </div>
         </div>
       </section>
 
-      <!-- ==================== KHU VỰC LỌC & TÌM KIẾM (FILTER BAR) ==================== -->
-      <section class="filter-card">
+      <!-- ==================== KHU VỰC LỌC & TÌM KIẾM GỌN TRÊN 1 HÀNG ==================== -->
+      <section class="filter-card py-2 px-3 mb-3">
         <!-- Ô tìm kiếm realtime -->
         <div class="search-box">
           <i class="bi bi-search"></i>
           <input type="text" class="search-input" id="searchTaskInput" placeholder="Tìm kiếm công việc theo tiêu đề hoặc ghi chú...">
-          <button type="button" class="btn-filter-toggle d-md-none" id="btnFilterToggle" title="Đóng/Mở bộ lọc">
-            <i class="bi bi-funnel"></i>
-          </button>
         </div>
 
-        <!-- Nhóm bộ lọc -->
-        <div class="filters-group">
-          <!-- Lọc loại công việc -->
-          <select class="filter-select" id="filterTypeSelect">
-            <option value="all">Tất cả loại việc</option>
-            <option value="time_block">⏱️ Khung giờ</option>
-            <option value="milestone">📍 Mốc thời điểm</option>
-            <option value="goal">🎯 Mục tiêu</option>
-            <option value="project">📁 Dự án lớn</option>
-          </select>
-
-          <!-- Lọc danh mục -->
-          <select class="filter-select" id="filterCategorySelect">
-            <option value="all">Tất cả danh mục</option>
-            <option value="work">💼 Công việc</option>
-            <option value="study">📚 Học tập</option>
-            <option value="personal">👤 Cá nhân</option>
-            <option value="relax">☕ Nghỉ ngơi</option>
-          </select>
-
-          <!-- Lọc mức độ ưu tiên -->
-          <select class="filter-select" id="filterPrioritySelect">
-            <option value="all">Tất cả mức ưu tiên</option>
-            <option value="high">🔴 Ưu tiên Cao</option>
-            <option value="medium">🟡 Ưu tiên Trung bình</option>
-            <option value="low">🟢 Ưu tiên Thấp</option>
-          </select>
-
-          <!-- Phân loại tab trạng thái -->
+        <!-- Nhóm điều khiển lọc -->
+        <div class="filters-group d-flex align-items-center gap-2">
+          <!-- Phân loại tab trạng thái (Tất cả / Chưa xong / Đã xong) -->
           <div class="tab-pills">
             <button class="tab-pill-btn active" data-tab="all">Tất cả</button>
             <button class="tab-pill-btn" data-tab="uncompleted">Chưa xong</button>
             <button class="tab-pill-btn" data-tab="completed">Đã xong</button>
           </div>
+
+          <!-- Dropdown Bộ lọc phụ (Loại việc, Danh mục, Ưu tiên) -->
+          <div class="dropdown">
+            <button class="btn btn-sm btn-filter-dropdown d-inline-flex align-items-center gap-1" type="button" id="btnFilterDropdown" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+              <i class="bi bi-funnel"></i>
+              <span>Bộ lọc</span>
+              <span class="filter-active-dot d-none" id="filterActiveDot"></span>
+            </button>
+            <div class="dropdown-menu dropdown-menu-end p-3 shadow-sm filter-dropdown-menu" aria-labelledby="btnFilterDropdown" style="min-width: 260px;">
+              <div class="mb-2">
+                <label class="form-label small fw-bold mb-1">Loại công việc</label>
+                <select class="form-select form-select-sm" id="filterTypeSelect">
+                  <option value="all">Tất cả loại việc</option>
+                  <option value="time_block">⏱️ Khung giờ</option>
+                  <option value="milestone">📍 Mốc thời điểm</option>
+                  <option value="goal">🎯 Mục tiêu</option>
+                  <option value="project">📁 Dự án lớn</option>
+                </select>
+              </div>
+
+              <div class="mb-2">
+                <label class="form-label small fw-bold mb-1">Danh mục</label>
+                <select class="form-select form-select-sm" id="filterCategorySelect">
+                  <option value="all">Tất cả danh mục</option>
+                  <option value="work">💼 Công việc</option>
+                  <option value="study">📚 Học tập</option>
+                  <option value="personal">👤 Cá nhân</option>
+                  <option value="relax">☕ Nghỉ ngơi</option>
+                </select>
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label small fw-bold mb-1">Mức ưu tiên</label>
+                <select class="form-select form-select-sm" id="filterPrioritySelect">
+                  <option value="all">Tất cả mức ưu tiên</option>
+                  <option value="high">🔴 Ưu tiên Cao</option>
+                  <option value="medium">🟡 Ưu tiên Trung bình</option>
+                  <option value="low">🟢 Ưu tiên Thấp</option>
+                </select>
+              </div>
+
+              <div class="d-flex justify-content-end">
+                <button type="button" class="btn btn-sm btn-link text-decoration-none p-0" id="btnResetFilters">Đặt lại bộ lọc</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== KHU VỰC MỤC TIÊU & DỰ ÁN TRONG NGÀY ==================== -->
+      <section class="goals-projects-section mb-4" id="goalsProjectsSection" style="display: none;">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-link text-decoration-none text-secondary p-0" id="btnToggleGoals" title="Thu gọn / Mở rộng">
+              <i class="bi bi-chevron-down fs-6" id="goalsToggleIcon"></i>
+            </button>
+            <h2 class="section-subtitle fs-6 fw-bold text-secondary mb-0">
+              <i class="bi bi-bullseye text-primary me-2"></i>Mục tiêu & dự án trong ngày
+              <span class="badge rounded-pill bg-light text-dark border ms-2" id="goalsProjectsCount">0</span>
+            </h2>
+            <span class="goals-summary-text text-muted small ms-2 d-none" id="goalsSummaryText"></span>
+          </div>
+        </div>
+        <div class="goals-projects-grid" id="goalsProjectsContainer">
+          <!-- Render tự động bằng dailyplan.js -->
         </div>
       </section>
 
@@ -406,6 +434,7 @@
                   <option value="pending" selected>Chờ xử lý</option>
                   <option value="happening">Đang diễn ra</option>
                   <option value="completed">Đã hoàn thành</option>
+                  <option value="timeout">Hết thời gian (Timeout)</option>
                 </select>
               </div>
             </div>
@@ -439,6 +468,22 @@
             <button type="submit" class="btn btn-primary rounded-3 px-4">Lưu công việc</button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast thông báo Đã xóa - Hoàn tác (5s) -->
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1080;">
+    <div id="undoToast" class="toast align-items-center text-bg-dark border-0 shadow" role="alert" aria-live="assertive" aria-atomic="true">
+      <div class="d-flex align-items-center justify-content-between p-2">
+        <div class="toast-body d-flex align-items-center gap-2 py-1">
+          <i class="bi bi-trash3 text-warning"></i>
+          <span id="undoToastMessage">Đã xóa công việc</span>
+        </div>
+        <div class="d-flex align-items-center gap-2 pe-2">
+          <button type="button" class="btn btn-sm btn-primary py-0 px-2 fw-semibold" id="btnUndoDelete">Hoàn tác (<span id="undoCountdown">5</span>s)</button>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
       </div>
     </div>
   </div>

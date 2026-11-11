@@ -1,4 +1,10 @@
-V2.1.3:
+V2.2.0:
+  - Cập nhật giao diện web tối ưu cho việc hiểu thị công việc cần làm
+  - Giảm bớt các chi tiết thừa
+  - Tách phần mục tiêu - dự án ra riêng
+  - Task goal tự đánh giá giá timeout khi hết giờ + hiệu ứng timeout trên UI
+
+V2.1.3: 06-11-2026 17h30
   - Task type milestone tự đánh dấu hoàn thành khi đến giờ
   - task time_block có 2 lần nhắc nhở vào lúc bắt đầu và kết thúc và đánh dấu hoàn thành
   - Thay đổi format tin nhắc nhắc nhở tập trung vào sự gọn gàng để tiếp nhận nhanh thông tín
