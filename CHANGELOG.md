@@ -1,4 +1,5 @@
-V2.1.3:
+
+V2.1.3: 06-11-2026 17h30
   - Task type milestone tự đánh dấu hoàn thành khi đến giờ
   - task time_block có 2 lần nhắc nhở vào lúc bắt đầu và kết thúc và đánh dấu hoàn thành
   - Thay đổi format tin nhắc nhắc nhở tập trung vào sự gọn gàng để tiếp nhận nhanh thông tín

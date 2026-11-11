@@ -3,6 +3,8 @@ package-lock.json
 yarn.lock
 .env
 DEV.md
+ai-context/
+project-ai-context.zip
 dist/
 client_secret_458433453391-6gv62kffqsr9t853g6dnnscuivns9dmk.apps.googleusercontent.com.json
 /src/generated/prisma
