@@ -2,6 +2,7 @@ export type TaskStatus = "pending" | "happening" | "timeout" | "completed" | "de
 export type TaskCategory = "work" | "study" | "personal" | "relax" | "sleep" | "wake_up";
 export type TaskPriority = "low" | "medium" | "high";
 export type TaskType = "time_block" | "milestone" | "goal" | "project";
+export type StepStatus = "todo" | "next" | "done" | "doing";
 export type ReminderStatus = "pending" | "processing" | "sent" | "failed" | "cancelled" | "deleted";
 
 export interface Reminder {
@@ -18,8 +19,9 @@ export interface Subtask {
   id: number;
   task_id: number;
   title: string;
-  is_completed: boolean;
-  order: number;
+  status: StepStatus;
+  comletedAt?: Date;
+  is_completed?: boolean;
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -53,8 +55,8 @@ export interface Task {
 
 export interface CreateSubtaskDTO {
   title: string;
+  status?: StepStatus;
   is_completed?: boolean;
-  order?: number;
 }
 
 export interface CreateTaskDTO {
@@ -83,3 +85,25 @@ export interface CreateTaskDTO {
 }
 
 export type UpdateTaskDTO = Partial<CreateTaskDTO>;
+
+export type ConflictStrategy = "skip" | "add";
+
+export interface CopyDayDTO {
+  fromDate: string;
+  toDates: string[];
+  onConflict?: ConflictStrategy;
+}
+
+export interface CopyWeekDTO {
+  fromWeekStart: string;
+  toWeekStart: string;
+  onConflict?: ConflictStrategy;
+  dryRun?: boolean;
+}
+
+export interface CopyResultDTO {
+  created: number;
+  skipped: number;
+  createdTaskIds?: number[];
+  dryRun?: boolean;
+}

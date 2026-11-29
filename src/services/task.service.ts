@@ -1,8 +1,80 @@
 import prisma from "../config/prisma.js";
 import { ReminderCreateWithoutTaskInput } from "../generated/prisma/models.js";
-import { CreateTaskDTO, UpdateTaskDTO } from "../types/task.types.js";
+import { CreateTaskDTO, UpdateTaskDTO, CreateSubtaskDTO, StepStatus, ConflictStrategy, CopyResultDTO } from "../types/task.types.js";
 import { getOrCreateScheduleForDate } from "./schedule.service.js";
 import { notifyTaskScheduleChanged } from "./telegram.service.js";
+
+const VALID_STEP_STATUSES: StepStatus[] = ["todo", "next", "done", "doing"];
+
+/**
+ * Chuẩn hóa dữ liệu Subtask trả về API (bổ sung is_completed tương thích ngược từ status)
+ */
+const mapSubtaskCompat = (subtask: any) => {
+  if (!subtask) return subtask;
+  return {
+    ...subtask,
+    is_completed: subtask.status === "done",
+  };
+};
+
+/**
+ * Chuyển đổi mảng subtasks đầu vào thành dữ liệu tạo mới cho Prisma
+ */
+const buildSubtasksCreateData = (taskId: number, subtasks: (string | CreateSubtaskDTO)[]) => {
+  return subtasks
+    .map((st) => {
+      if (typeof st === "string") {
+        return {
+          task_id: taskId,
+          title: st.trim(),
+          status: "todo" as StepStatus,
+        };
+      }
+      const status: StepStatus =
+        st.status && VALID_STEP_STATUSES.includes(st.status)
+          ? st.status
+          : st.is_completed
+            ? "done"
+            : "todo";
+      return {
+        task_id: taskId,
+        title: (st.title || "").trim(),
+        status,
+      };
+    })
+    .filter((s) => s.title.length > 0);
+};
+
+/**
+ * Trích xuất giờ HH:mm an toàn từ Date
+ */
+export const formatTimeToHHMM = (date: Date | string | null | undefined): string | null => {
+  if (!date) return null;
+  const d = new Date(date);
+  if (isNaN(d.getTime())) return null;
+  const h = d.getHours().toString().padStart(2, "0");
+  const m = d.getMinutes().toString().padStart(2, "0");
+  return `${h}:${m}`;
+};
+
+/**
+ * Kiểm tra xem chuỗi ngày có phải là Thứ 2 không (YYYY-MM-DD)
+ */
+export const isMondayDate = (dateStr: string): boolean => {
+  const parts = dateStr.split("-").map(Number);
+  if (parts.length !== 3 || isNaN(parts[0]) || isNaN(parts[1]) || isNaN(parts[2])) return false;
+  const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  return d.getUTCDay() === 1;
+};
+
+/**
+ * Cộng thêm số ngày vào chuỗi ngày YYYY-MM-DD an toàn theo chuẩn UTC
+ */
+export const addDaysToIso = (dateStr: string, days: number): string => {
+  const parts = dateStr.split("-").map(Number);
+  const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + days));
+  return d.toISOString().split("T")[0];
+};
 
 /**
  * Tạo đối tượng Date an toàn từ ngày YYYY-MM-DD và giờ HH:mm
@@ -44,6 +116,7 @@ export const mapTaskWithReminderCompat = (task: any) => {
 
   return {
     ...task,
+    subtasks: Array.isArray(task.subtasks) ? task.subtasks.map(mapSubtaskCompat) : task.subtasks,
     remind: Boolean(isRemindBefore),
     remind_time: activeReminder ? activeReminder.remind_at : null,
     remind_sent: activeReminder ? activeReminder.status === "sent" : false,
@@ -57,11 +130,13 @@ export const getAllTasks = async (
   dateStr?: string,
   scheduleId?: number,
   fromStr?: string,
-  toStr?: string
+  toStr?: string,
+  groupByDate?: boolean
 ) => {
   const includeOptions = {
+    schedule: true,
     subtasks: {
-      orderBy: { order: "asc" as const },
+      orderBy: { id: "asc" as const },
     },
     reminders: {
       where: {
@@ -73,7 +148,7 @@ export const getAllTasks = async (
     },
   };
 
-  let tasks;
+  let tasks: any[];
 
   if (scheduleId) {
     tasks = await prisma.task.findMany({
@@ -91,7 +166,28 @@ export const getAllTasks = async (
     });
   } else if (fromStr && toStr) {
     const fromDate = new Date(`${fromStr}T00:00:00.000Z`);
-    const toNextDate = new Date(`${toStr}T00:00:00.000Z`);
+    const toDate = new Date(`${toStr}T00:00:00.000Z`);
+
+    if (isNaN(fromDate.getTime()) || isNaN(toDate.getTime())) {
+      const err: any = new Error("Định dạng ngày 'from' hoặc 'to' không hợp lệ (YYYY-MM-DD)");
+      err.statusCode = 400;
+      throw err;
+    }
+
+    if (fromDate > toDate) {
+      const err: any = new Error("Ngày 'from' phải nhỏ hơn hoặc bằng ngày 'to'");
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const diffDays = Math.round((toDate.getTime() - fromDate.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+    if (diffDays > 31) {
+      const err: any = new Error("Khoảng thời gian tìm kiếm không được vượt quá 31 ngày");
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const toNextDate = new Date(toDate);
     toNextDate.setDate(toNextDate.getDate() + 1);
 
     tasks = await prisma.task.findMany({
@@ -147,7 +243,32 @@ export const getAllTasks = async (
     });
   }
 
-  return tasks.map(mapTaskWithReminderCompat);
+  const mappedTasks = tasks.map(mapTaskWithReminderCompat);
+
+  // Sắp xếp nhất quán theo ngày lịch rồi đến thời gian bắt đầu / hạn
+  mappedTasks.sort((a: any, b: any) => {
+    const dateA = a.schedule?.datetime ? new Date(a.schedule.datetime).getTime() : 0;
+    const dateB = b.schedule?.datetime ? new Date(b.schedule.datetime).getTime() : 0;
+    if (dateA !== dateB) return dateA - dateB;
+
+    const timeA = a.start ? new Date(a.start).getTime() : (a.deadline ? new Date(a.deadline).getTime() : 0);
+    const timeB = b.start ? new Date(b.start).getTime() : (b.deadline ? new Date(b.deadline).getTime() : 0);
+    return timeA - timeB;
+  });
+
+  if (groupByDate) {
+    const grouped: Record<string, any[]> = {};
+    mappedTasks.forEach((t: any) => {
+      const dStr = t.schedule?.datetime
+        ? new Date(t.schedule.datetime).toISOString().split("T")[0]
+        : (t.date || (t.start ? new Date(t.start).toISOString().split("T")[0] : ""));
+      if (!grouped[dStr]) grouped[dStr] = [];
+      grouped[dStr].push(t);
+    });
+    return grouped;
+  }
+
+  return mappedTasks;
 };
 
 export const getTaskById = async (id: number, userId: number) => {
@@ -160,7 +281,7 @@ export const getTaskById = async (id: number, userId: number) => {
     },
     include: {
       subtasks: {
-        orderBy: { order: "asc" as const },
+        orderBy: { id: "asc" as const },
       },
       reminders: {
         where: {
@@ -176,20 +297,29 @@ export const getTaskById = async (id: number, userId: number) => {
   return task ? mapTaskWithReminderCompat(task) : null;
 };
 
-export const createNewTask = async (userId: number, taskData: CreateTaskDTO) => {
+/**
+ * Hàm lõi tạo Task dùng chung cho cả tạo mới thông thường lẫn các luồng sao chép (copy-day, copy-week)
+ * Đảm bảo 100% logic tạo Reminder, tính toán thời gian, subtask đồng bộ nhất quán.
+ */
+export const createTaskCore = async (
+  userId: number,
+  taskData: CreateTaskDTO,
+  client: any = prisma,
+  options?: { onlyFutureReminders?: boolean }
+) => {
   const dateStr = taskData.date || new Date().toISOString().split("T")[0];
 
-  // 1. Tìm hoặc tạo Schedule cho ngày tương ứng
+  // 1. Tìm hoặc tạo Schedule cho ngày tương ứng (sử dụng client/transaction tương ứng)
   let scheduleId = taskData.schedule_id;
   if (!scheduleId) {
-    const schedule = await getOrCreateScheduleForDate(userId, dateStr);
+    const schedule = await getOrCreateScheduleForDate(userId, dateStr, client);
     scheduleId = schedule.id;
   }
 
   // 2. Tính toán thời gian bắt đầu, kết thúc, hạn chót
   const startDate = parseDateTime(dateStr, taskData.start);
   const endDate = parseDateTime(dateStr, taskData.end);
-  const deadlineDate = taskData.deadline ? new Date(taskData.deadline) : null;
+  const deadlineDate = taskData.deadline ? parseDateTime(dateStr, taskData.deadline) : null;
 
   // 3. Tính toán thời điểm nhắc nhở và tạo Reminder
   const minutesBefore = taskData.remind
@@ -197,26 +327,32 @@ export const createNewTask = async (userId: number, taskData: CreateTaskDTO) => 
     : 0;
   const targetTime = startDate || deadlineDate;
   const remindData: ReminderCreateWithoutTaskInput[] = [];
+  const now = new Date();
 
   if (targetTime) {
     const remindAt = new Date(targetTime.getTime() - minutesBefore * 60 * 1000);
-    remindData.push({
-      remind_at: remindAt,
-      status: "pending",
-      content: taskData.type === "time_block" ? `${taskData.title} (Bắt đầu)` : taskData.title,
-    });
+    // Nếu bật onlyFutureReminders thì chỉ tạo reminder khi thời điểm nhắc ở tương lai
+    if (!options?.onlyFutureReminders || remindAt > now) {
+      remindData.push({
+        remind_at: remindAt,
+        status: "pending",
+        content: taskData.type === "time_block" ? `${taskData.title} (Bắt đầu)` : taskData.title,
+      });
+    }
   }
 
   // Với time_block: tạo thêm nhắc nhở vào lúc kết thúc nếu có endDate
   if (taskData.type === "time_block" && endDate) {
-    remindData.push({
-      remind_at: endDate,
-      status: "pending",
-      content: `${taskData.title} (Kết thúc)`,
-    });
+    if (!options?.onlyFutureReminders || endDate > now) {
+      remindData.push({
+        remind_at: endDate,
+        status: "pending",
+        content: `${taskData.title} (Kết thúc)`,
+      });
+    }
   }
 
-  const newTask = await prisma.task.create({
+  const newTask = await client.task.create({
     data: {
       schedule_id: scheduleId,
       title: taskData.title,
@@ -249,13 +385,291 @@ export const createNewTask = async (userId: number, taskData: CreateTaskDTO) => 
         where: { status: { not: "deleted" } },
         orderBy: { remind_at: "asc" },
       },
+      subtasks: {
+        orderBy: { id: "asc" as const },
+      },
     },
   });
+
+  // Tạo danh sách Subtasks nếu có
+  if (Array.isArray(taskData.subtasks) && taskData.subtasks.length > 0) {
+    const subtasksToCreate = buildSubtasksCreateData(newTask.id, taskData.subtasks);
+
+    if (subtasksToCreate.length > 0) {
+      await client.subtask.createMany({ data: subtasksToCreate });
+    }
+  }
+
+  return newTask;
+};
+
+export const createNewTask = async (userId: number, taskData: CreateTaskDTO) => {
+  const newTask = await createTaskCore(userId, taskData, prisma);
 
   // Thông báo tới hệ thống Polling Worker
   notifyTaskScheduleChanged();
 
   return mapTaskWithReminderCompat(newTask);
+};
+
+/**
+ * Helper so sánh xung đột giữa task đích và task sao chép:
+ * Trùng title (không phân biệt hoa thường, bỏ khoảng trắng thừa) VÀ cùng giờ bắt đầu (hoặc cả 2 đều không có giờ bắt đầu)
+ */
+const checkTaskConflict = (existingTask: any, newTitle: string, newStartHHMM: string | null): boolean => {
+  const sameTitle = existingTask.title.trim().toLowerCase() === newTitle.trim().toLowerCase();
+  const existingStartHHMM = formatTimeToHHMM(existingTask.start);
+  const sameStart = existingStartHHMM === newStartHHMM;
+  return sameTitle && sameStart;
+};
+
+/**
+ * Xử lý sao chép danh sách task giữa các cặp ngày (fromDate -> toDate)
+ */
+const copyTasksBetweenPairs = async (
+  userId: number,
+  pairs: Array<{ fromDate: string; toDate: string }>,
+  onConflict: ConflictStrategy = "skip",
+  dryRun: boolean = false,
+  txClient: any = prisma
+): Promise<CopyResultDTO> => {
+  let totalCreated = 0;
+  let totalSkipped = 0;
+  const createdTaskIds: number[] = [];
+
+  // 1. Kiểm tra tổng số task tiềm năng sao chép
+  let totalTasksCount = 0;
+  const sourceTasksCache: Record<string, any[]> = {};
+
+  for (const pair of pairs) {
+    if (!sourceTasksCache[pair.fromDate]) {
+      const srcTasks = await txClient.task.findMany({
+        where: {
+          schedule: {
+            user_id: userId,
+            datetime: {
+              gte: new Date(`${pair.fromDate}T00:00:00.000Z`),
+              lt: new Date(`${pair.fromDate}T23:59:59.999Z`),
+            },
+          },
+          status: { not: "deleted" },
+        },
+        include: {
+          subtasks: { orderBy: { id: "asc" } },
+          reminders: { where: { status: { not: "deleted" } } },
+        },
+        orderBy: { start: "asc" },
+      });
+      sourceTasksCache[pair.fromDate] = srcTasks;
+    }
+    totalTasksCount += sourceTasksCache[pair.fromDate].length;
+  }
+
+  // Giới hạn tối đa 200 task mỗi lần sao chép
+  if (totalTasksCount > 200) {
+    const err: any = new Error("Số lượng công việc sao chép vượt quá giới hạn tối đa (200 việc)");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  // 2. Thực hiện sao chép cho từng cặp ngày
+  for (const pair of pairs) {
+    const srcTasks = sourceTasksCache[pair.fromDate] || [];
+    if (srcTasks.length === 0) continue;
+
+    let targetExistingTasks: any[] = [];
+    if (onConflict === "skip") {
+      targetExistingTasks = await txClient.task.findMany({
+        where: {
+          schedule: {
+            user_id: userId,
+            datetime: {
+              gte: new Date(`${pair.toDate}T00:00:00.000Z`),
+              lt: new Date(`${pair.toDate}T23:59:59.999Z`),
+            },
+          },
+          status: { not: "deleted" },
+        },
+        select: {
+          id: true,
+          title: true,
+          start: true,
+          deadline: true,
+        },
+      });
+    }
+
+    for (const src of srcTasks) {
+      const startHHMM = formatTimeToHHMM(src.start);
+      const endHHMM = formatTimeToHHMM(src.end);
+      const deadlineHHMM = formatTimeToHHMM(src.deadline);
+
+      // Kiểm tra xung đột nếu chọn onConflict = "skip"
+      if (onConflict === "skip") {
+        const isConflict = targetExistingTasks.some((t) =>
+          checkTaskConflict(t, src.title, startHHMM)
+        );
+        if (isConflict) {
+          totalSkipped++;
+          continue;
+        }
+      }
+
+      if (dryRun) {
+        totalCreated++;
+        // Cập nhật targetExistingTasks trong bộ nhớ khi dryRun để phát hiện trùng nội bộ
+        if (onConflict === "skip") {
+          targetExistingTasks.push({
+            title: src.title,
+            start: startHHMM ? new Date(`${pair.toDate}T${startHHMM}:00`) : null,
+          });
+        }
+        continue;
+      }
+
+      // Chuẩn bị dữ liệu task mới: giữ nguyên giờ trong ngày, đổi ngày sang toDate
+      const offsetMinutes = src.remind_offsets ? parseInt(src.remind_offsets, 10) : 0;
+      const newTaskPayload: CreateTaskDTO = {
+        title: src.title,
+        note: src.note,
+        category: src.category,
+        priority: src.priority,
+        status: "pending",
+        type: src.type,
+        date: pair.toDate,
+        start: startHHMM ? `${pair.toDate}T${startHHMM}:00` : null,
+        end: endHHMM ? `${pair.toDate}T${endHHMM}:00` : null,
+        deadline: deadlineHHMM ? `${pair.toDate}T${deadlineHHMM}:00` : null,
+        target_value: src.target_value,
+        current_value: 0,
+        unit: src.unit,
+        remind: offsetMinutes > 0,
+        remindTimeMinutes: offsetMinutes > 0 ? offsetMinutes : 15,
+        subtasks: Array.isArray(src.subtasks)
+          ? src.subtasks.map((st: any) => ({
+              title: st.title,
+              status: "todo" as StepStatus,
+            }))
+          : undefined,
+      };
+
+      const created = await createTaskCore(userId, newTaskPayload, txClient, {
+        onlyFutureReminders: true,
+      });
+
+      totalCreated++;
+      createdTaskIds.push(created.id);
+
+      if (onConflict === "skip") {
+        targetExistingTasks.push({
+          title: created.title,
+          start: created.start,
+        });
+      }
+    }
+  }
+
+  return {
+    created: totalCreated,
+    skipped: totalSkipped,
+    createdTaskIds: dryRun ? [] : createdTaskIds,
+    dryRun,
+  };
+};
+
+/**
+ * Sao chép toàn bộ công việc từ một ngày (fromDate) sang danh sách ngày (toDates)
+ */
+export const copyDayTasks = async (
+  userId: number,
+  fromDate: string,
+  toDates: string[],
+  onConflict: ConflictStrategy = "skip"
+): Promise<CopyResultDTO> => {
+  if (!fromDate || !/^\d{4}-\d{2}-\d{2}$/.test(fromDate)) {
+    const err: any = new Error("Định dạng fromDate không hợp lệ (YYYY-MM-DD)");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (!Array.isArray(toDates) || toDates.length === 0) {
+    const err: any = new Error("Danh sách toDates không được rỗng");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  for (const d of toDates) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+      const err: any = new Error(`Định dạng ngày đích ${d} không hợp lệ (YYYY-MM-DD)`);
+      err.statusCode = 400;
+      throw err;
+    }
+  }
+
+  // Không cho phép ngày nguồn trùng với ngày đích
+  if (toDates.includes(fromDate)) {
+    const err: any = new Error("Ngày đích không được trùng với ngày nguồn");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const uniqueToDates = Array.from(new Set(toDates));
+  const pairs = uniqueToDates.map((target) => ({ fromDate, toDate: target }));
+
+  // Chạy trong Transaction đảm bảo tính toàn vẹn dữ liệu
+  const result = await prisma.$transaction(async (tx) => {
+    return await copyTasksBetweenPairs(userId, pairs, onConflict, false, tx);
+  });
+
+  // Gọi notifyTaskScheduleChanged() đúng 1 lần sau khi transaction commit
+  if (result.created > 0) {
+    notifyTaskScheduleChanged();
+  }
+
+  return result;
+};
+
+/**
+ * Sao chép toàn bộ công việc của một tuần sang tuần khác (Thứ 2 -> Thứ 2)
+ */
+export const copyWeekTasks = async (
+  userId: number,
+  fromWeekStart: string,
+  toWeekStart: string,
+  onConflict: ConflictStrategy = "skip",
+  dryRun: boolean = false
+): Promise<CopyResultDTO> => {
+  if (!isMondayDate(fromWeekStart) || !isMondayDate(toWeekStart)) {
+    const err: any = new Error("fromWeekStart và toWeekStart phải là ngày Thứ 2 hợp lệ (YYYY-MM-DD)");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (fromWeekStart === toWeekStart) {
+    const err: any = new Error("Tuần đích không được trùng với tuần nguồn");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  // Tạo 7 cặp ngày Thứ 2 -> Chủ nhật
+  const pairs = [0, 1, 2, 3, 4, 5, 6].map((i) => ({
+    fromDate: addDaysToIso(fromWeekStart, i),
+    toDate: addDaysToIso(toWeekStart, i),
+  }));
+
+  if (dryRun) {
+    return await copyTasksBetweenPairs(userId, pairs, onConflict, true, prisma);
+  }
+
+  const result = await prisma.$transaction(async (tx) => {
+    return await copyTasksBetweenPairs(userId, pairs, onConflict, false, tx);
+  });
+
+  if (result.created > 0) {
+    notifyTaskScheduleChanged();
+  }
+
+  return result;
 };
 
 export const updateExistingTask = async (
@@ -303,19 +717,7 @@ export const updateExistingTask = async (
   // Cập nhật Subtasks nếu có truyền vào
   if (Array.isArray(updateData.subtasks)) {
     await prisma.subtask.deleteMany({ where: { task_id: id } });
-    const subtasksToCreate = updateData.subtasks
-      .map((st, index) => {
-        if (typeof st === "string") {
-          return { task_id: id, title: st.trim(), order: index, is_completed: false };
-        }
-        return {
-          task_id: id,
-          title: (st.title || "").trim(),
-          order: st.order ?? index,
-          is_completed: Boolean(st.is_completed),
-        };
-      })
-      .filter((st) => st.title.length > 0);
+    const subtasksToCreate = buildSubtasksCreateData(id, updateData.subtasks);
 
     if (subtasksToCreate.length > 0) {
       await prisma.subtask.createMany({ data: subtasksToCreate });
@@ -438,7 +840,7 @@ export const updateExistingTask = async (
     },
     include: {
       subtasks: {
-        orderBy: { order: "asc" },
+        orderBy: { id: "asc" },
       },
       reminders: {
         where: { status: { not: "deleted" } },
@@ -473,7 +875,7 @@ export const toggleTaskCompletion = async (id: number, userId: number) => {
     },
     include: {
       subtasks: {
-        orderBy: { order: "asc" },
+        orderBy: { id: "asc" },
       },
       reminders: {
         where: { status: { not: "deleted" } },
@@ -560,7 +962,7 @@ export const incrementTaskTarget = async (id: number, userId: number, delta: num
     },
     include: {
       subtasks: {
-        orderBy: { order: "asc" },
+        orderBy: { id: "asc" },
       },
       reminders: {
         where: { status: { not: "deleted" } },
@@ -580,9 +982,15 @@ export const incrementTaskTarget = async (id: number, userId: number, delta: num
 };
 
 /**
- * Đổi trạng thái hoàn thành của một Subtask (Loại 4: Project)
+ * Đổi trạng thái của một Subtask (Loại 4: Project)
+ * - Nếu truyền nextStatus ("todo" | "next" | "done" | "doing") thì cập nhật trực tiếp theo nextStatus.
+ * - Nếu không truyền thì toggle qua lại giữa "done" và "todo".
  */
-export const toggleSubtaskCompletion = async (subtaskId: number, userId: number) => {
+export const toggleSubtaskCompletion = async (
+  subtaskId: number,
+  userId: number,
+  nextStatus?: StepStatus
+) => {
   const subtask = await prisma.subtask.findFirst({
     where: {
       id: subtaskId,
@@ -605,18 +1013,27 @@ export const toggleSubtaskCompletion = async (subtaskId: number, userId: number)
     throw new Error("Không tìm thấy công việc con hoặc bạn không có quyền");
   }
 
+  if (nextStatus && !VALID_STEP_STATUSES.includes(nextStatus)) {
+    const err: any = new Error("Trạng thái công việc con không hợp lệ (todo, next, doing, done)");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const targetStatus: StepStatus = nextStatus || (subtask.status === "done" ? "todo" : "done");
+
   const updatedSubtask = await prisma.subtask.update({
     where: { id: subtaskId },
     data: {
-      is_completed: !subtask.is_completed,
+      status: targetStatus,
+      ...(targetStatus === "done" ? { comletedAt: new Date() } : {}),
     },
   });
 
-  // Kiểm tra xem tất cả các subtask đã hoàn thành chưa để cập nhật Task cha
+  // Kiểm tra xem tất cả các subtask đã hoàn thành ("done") chưa để cập nhật Task cha
   const allSubtasks = await prisma.subtask.findMany({
     where: { task_id: subtask.task_id },
   });
-  const allCompleted = allSubtasks.length > 0 && allSubtasks.every((st) => st.is_completed);
+  const allCompleted = allSubtasks.length > 0 && allSubtasks.every((st) => st.status === "done");
 
   const updatedTask = await prisma.task.update({
     where: { id: subtask.task_id },
@@ -625,7 +1042,7 @@ export const toggleSubtaskCompletion = async (subtaskId: number, userId: number)
     },
     include: {
       subtasks: {
-        orderBy: { order: "asc" },
+        orderBy: { id: "asc" },
       },
       reminders: {
         where: { status: { not: "deleted" } },
@@ -642,7 +1059,7 @@ export const toggleSubtaskCompletion = async (subtaskId: number, userId: number)
   }
 
   return {
-    subtask: updatedSubtask,
+    subtask: mapSubtaskCompat(updatedSubtask),
     task: mapTaskWithReminderCompat(updatedTask),
   };
 };
