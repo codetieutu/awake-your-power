@@ -368,9 +368,6 @@ export const createTaskCore = async (
       repeat_rule: taskData.repeat_rule || null,
       repeat_days: taskData.repeat_days || null,
       repeat_until: taskData.repeat_until ? new Date(taskData.repeat_until) : null,
-      target_value: taskData.target_value !== undefined ? taskData.target_value : 1,
-      current_value: taskData.current_value !== undefined ? taskData.current_value : 0,
-      unit: taskData.unit || null,
 
       ...(remindData.length > 0
         ? {
@@ -540,9 +537,6 @@ const copyTasksBetweenPairs = async (
         start: startHHMM ? `${pair.toDate}T${startHHMM}:00` : null,
         end: endHHMM ? `${pair.toDate}T${endHHMM}:00` : null,
         deadline: deadlineHHMM ? `${pair.toDate}T${deadlineHHMM}:00` : null,
-        target_value: src.target_value,
-        current_value: 0,
-        unit: src.unit,
         remind: offsetMinutes > 0,
         remindTimeMinutes: offsetMinutes > 0 ? offsetMinutes : 15,
         subtasks: Array.isArray(src.subtasks)
@@ -828,9 +822,6 @@ export const updateExistingTask = async (
       ...(updateData.start !== undefined && { start: startDate }),
       ...(updateData.end !== undefined && { end: endDate }),
       ...(updateData.deadline !== undefined && { deadline: deadlineDate }),
-      ...(updateData.target_value !== undefined && { target_value: updateData.target_value }),
-      ...(updateData.current_value !== undefined && { current_value: updateData.current_value }),
-      ...(updateData.unit !== undefined && { unit: updateData.unit }),
       ...(updateData.repeat_rule !== undefined && { repeat_rule: updateData.repeat_rule }),
       ...(updateData.repeat_days !== undefined && { repeat_days: updateData.repeat_days }),
       ...(updateData.repeat_until !== undefined && {
@@ -933,52 +924,6 @@ export const deleteExistingTask = async (id: number, userId: number) => {
   notifyTaskScheduleChanged();
 
   return deleted;
-};
-
-/**
- * Tăng / giảm giá trị tiến độ cho Task dạng Mục tiêu (Loại 3: Goal)
- */
-export const incrementTaskTarget = async (id: number, userId: number, delta: number = 1) => {
-  const task = await getTaskById(id, userId);
-  if (!task) {
-    throw new Error("Không tìm thấy công việc hoặc bạn không có quyền");
-  }
-
-  if (task.status === "timeout") {
-    const error: any = new Error("Mục tiêu đã hết thời gian (timeout), không thể thay đổi tiến độ hoặc chuyển thành hoàn thành");
-    error.statusCode = 400;
-    throw error;
-  }
-
-  const newCurrent = Math.max(0, (task.current_value || 0) + delta);
-  const target = task.target_value || 1;
-  const isCompleted = newCurrent >= target;
-
-  const updated = await prisma.task.update({
-    where: { id },
-    data: {
-      current_value: newCurrent,
-      status: isCompleted ? "completed" : "pending",
-    },
-    include: {
-      subtasks: {
-        orderBy: { id: "asc" },
-      },
-      reminders: {
-        where: { status: { not: "deleted" } },
-        orderBy: { remind_at: "asc" },
-      },
-    },
-  });
-
-  if (isCompleted) {
-    await prisma.reminder.updateMany({
-      where: { task_id: id, status: "pending" },
-      data: { status: "cancelled" },
-    });
-  }
-
-  return mapTaskWithReminderCompat(updated);
 };
 
 /**

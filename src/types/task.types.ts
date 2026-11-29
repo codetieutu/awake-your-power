@@ -44,9 +44,6 @@ export interface Task {
   remind_offsets?: string | null;
   remind_time?: Date | null;
   remind_sent?: boolean;
-  target_value?: number | null;
-  current_value?: number | null;
-  unit?: string | null;
   reminders?: Reminder[];
   subtasks?: Subtask[];
   createdAt: Date;
@@ -78,9 +75,6 @@ export interface CreateTaskDTO {
   remind_time?: string | Date | null;
   remind?: boolean;
   remindTimeMinutes?: number;
-  target_value?: number | null;
-  current_value?: number | null;
-  unit?: string | null;
   subtasks?: (string | CreateSubtaskDTO)[];
 }
 
