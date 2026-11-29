@@ -25,10 +25,8 @@ export const getTasks = async (req: AuthenticatedRequest, res: Response, next: N
     const date = req.query.date as string | undefined;
     const from = req.query.from as string | undefined;
     const to = req.query.to as string | undefined;
-    const scheduleId = req.query.schedule_id ? parseInt(req.query.schedule_id as string, 10) : undefined;
-    const group = req.query.group === "true" || req.query.group === "date";
 
-    const tasks = await getAllTasks(userId, date, scheduleId, from, to, group);
+    const tasks = await getAllTasks(userId, date, from, to);
     return successResponse(res, "Lấy danh sách công việc thành công", tasks);
   } catch (error) {
     next(error);

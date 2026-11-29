@@ -566,6 +566,9 @@ class DailyPlanApp {
             ? item.remindTimeMinutes
             : (startDate && remindDate ? Math.round((startDate.getTime() - remindDate.getTime()) / 60000) : 15);
 
+          const scheduleDate = item.schedule?.datetime
+            ? new Date(item.schedule.datetime).toISOString().split('T')[0]
+            : null;
           const deadlineInputVal = deadlineDate
             ? `${formatDateToISO(deadlineDate)}T${formatTimeToHHMM(deadlineDate)}`
             : '';
@@ -577,12 +580,14 @@ class DailyPlanApp {
             id: item.id,
             title: item.title,
             note: item.note || '',
-            date: startDate ? formatDateToISO(startDate) : (deadlineDate ? formatDateToISO(deadlineDate) : this.selectedDate),
+            date: scheduleDate || (startDate ? formatDateToISO(startDate) : (deadlineDate ? formatDateToISO(deadlineDate) : this.selectedDate)),
+            scheduleDate: scheduleDate || (item.createdAt ? formatDateToISO(new Date(item.createdAt)) : this.selectedDate),
             type: item.type || 'time_block',
             startTime: formatTimeToHHMM(item.start),
             endTime: formatTimeToHHMM(item.end),
             deadline: formatTimeToHHMM(item.deadline),
             deadlineRaw: item.deadline || null,
+            deadlineDate: deadlineDate ? formatDateToISO(deadlineDate) : null,
             deadlineInputVal,
             deadlineDisplay,
             subtasks: Array.isArray(item.subtasks) ? item.subtasks : [],
@@ -645,8 +650,18 @@ class DailyPlanApp {
     return this.tasks
       .filter((task) => {
         // Lọc theo ngày nếu đang ở chế độ xem 'today'
+        // Riêng loại 'goal' có deadline: hiển thị từ ngày tạo/lịch (scheduleDate) cho đến khi chưa hết deadline
         if (this.currentViewMode === 'today') {
-          if (task.date !== this.selectedDate) return false;
+          if (task.type === 'goal' && task.deadlineRaw) {
+            const isBeforeDeadline = new Date(task.deadlineRaw).getTime() > Date.now();
+            const isAfterStart = !task.scheduleDate || this.selectedDate >= task.scheduleDate;
+            const isBeforeEnd = !task.deadlineDate || this.selectedDate <= task.deadlineDate;
+            if (!isBeforeDeadline || !isAfterStart || !isBeforeEnd) {
+              return false;
+            }
+          } else if (task.date !== this.selectedDate) {
+            return false;
+          }
         }
 
         // Lọc theo loại công việc

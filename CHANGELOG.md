@@ -1,3 +1,12 @@
+V2.2.2: 21h20 29/11/2026
+  - Chỉnh sửa hiển thị:
+    + Các task chỉ hiển thị ở ngày có deadline -> trải đều từ ngày tạo tới ngày deadline
+
+V2.2.1: 17h30 29/11/2026
+  - Chỉnh sửa task loại mục tiêu (goal)
+    + Xóa bỏ target
+    + Deadline có thể sang ngày khác
+    + Thêm phần cập nhật tiến độ chi tiết
 V2.2.0:
   - Cập nhật giao diện web tối ưu cho việc hiểu thị công việc cần làm
   - Giảm bớt các chi tiết thừa

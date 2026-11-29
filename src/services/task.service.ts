@@ -1,6 +1,6 @@
 import prisma from "../config/prisma.js";
 import { ReminderCreateWithoutTaskInput } from "../generated/prisma/models.js";
-import { CreateTaskDTO, UpdateTaskDTO, CreateSubtaskDTO, StepStatus, ConflictStrategy, CopyResultDTO } from "../types/task.types.js";
+import { CreateTaskDTO, UpdateTaskDTO, CreateSubtaskDTO, StepStatus, ConflictStrategy, CopyResultDTO, Task } from "../types/task.types.js";
 import { getOrCreateScheduleForDate } from "./schedule.service.js";
 import { notifyTaskScheduleChanged } from "./telegram.service.js";
 
@@ -128,46 +128,21 @@ export const mapTaskWithReminderCompat = (task: any) => {
 export const getAllTasks = async (
   userId: number,
   dateStr?: string,
-  scheduleId?: number,
   fromStr?: string,
   toStr?: string,
-  groupByDate?: boolean
 ) => {
   const includeOptions = {
     schedule: true,
     subtasks: {
       orderBy: { id: "asc" as const },
     },
-    reminders: {
-      where: {
-        status: { not: "deleted" as const },
-      },
-      orderBy: {
-        remind_at: "asc" as const,
-      },
-    },
   };
 
-  let tasks: any[];
+  let tasks: Task[];
 
-  if (scheduleId) {
-    tasks = await prisma.task.findMany({
-      where: {
-        schedule_id: scheduleId,
-        status: { not: "deleted" },
-        schedule: {
-          user_id: userId,
-        },
-      },
-      include: includeOptions,
-      orderBy: {
-        start: "asc",
-      },
-    });
-  } else if (fromStr && toStr) {
+  if (fromStr && toStr) {
     const fromDate = new Date(`${fromStr}T00:00:00.000Z`);
     const toDate = new Date(`${toStr}T00:00:00.000Z`);
-
     if (isNaN(fromDate.getTime()) || isNaN(toDate.getTime())) {
       const err: any = new Error("Định dạng ngày 'from' hoặc 'to' không hợp lệ (YYYY-MM-DD)");
       err.statusCode = 400;
@@ -189,17 +164,27 @@ export const getAllTasks = async (
 
     const toNextDate = new Date(toDate);
     toNextDate.setDate(toNextDate.getDate() + 1);
-
     tasks = await prisma.task.findMany({
       where: {
         status: { not: "deleted" },
         schedule: {
           user_id: userId,
-          datetime: {
-            gte: fromDate,
-            lt: toNextDate,
-          },
         },
+        OR: [
+          {
+            schedule: {
+              datetime: {
+                gte: fromDate,
+                lt: toNextDate,
+              },
+            },
+          },
+          {
+            type: "goal",
+            deadline: { gte: fromDate },
+            createdAt: { lt: toNextDate }
+          },
+        ],
       },
       include: includeOptions,
       orderBy: {
@@ -255,18 +240,6 @@ export const getAllTasks = async (
     const timeB = b.start ? new Date(b.start).getTime() : (b.deadline ? new Date(b.deadline).getTime() : 0);
     return timeA - timeB;
   });
-
-  if (groupByDate) {
-    const grouped: Record<string, any[]> = {};
-    mappedTasks.forEach((t: any) => {
-      const dStr = t.schedule?.datetime
-        ? new Date(t.schedule.datetime).toISOString().split("T")[0]
-        : (t.date || (t.start ? new Date(t.start).toISOString().split("T")[0] : ""));
-      if (!grouped[dStr]) grouped[dStr] = [];
-      grouped[dStr].push(t);
-    });
-    return grouped;
-  }
 
   return mappedTasks;
 };
@@ -541,9 +514,9 @@ const copyTasksBetweenPairs = async (
         remindTimeMinutes: offsetMinutes > 0 ? offsetMinutes : 15,
         subtasks: Array.isArray(src.subtasks)
           ? src.subtasks.map((st: any) => ({
-              title: st.title,
-              status: "todo" as StepStatus,
-            }))
+            title: st.title,
+            status: "todo" as StepStatus,
+          }))
           : undefined,
       };
 
