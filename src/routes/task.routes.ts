@@ -6,8 +6,9 @@ import {
   updateTask,
   deleteTask,
   toggleTask,
-  changeTaskTarget,
   toggleSubtask,
+  copyDay,
+  copyWeek,
 } from "../controllers/task.controller.js";
 import { requireAuth } from "../middlewares/auth.middleware.js";
 
@@ -17,11 +18,12 @@ const router: Router = Router();
 router.use(requireAuth);
 
 router.get("/", getTasks);
+router.post("/copy-day", copyDay);
+router.post("/copy-week", copyWeek);
 router.get("/:id", getSingleTask);
 router.post("/", createTask);
 router.put("/:id", updateTask);
 router.patch("/:id/toggle", toggleTask);
-router.patch("/:id/target", changeTaskTarget);
 router.patch("/subtasks/:subtaskId/toggle", toggleSubtask);
 router.delete("/:id", deleteTask);
 

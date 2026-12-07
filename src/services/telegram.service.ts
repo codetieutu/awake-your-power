@@ -131,8 +131,7 @@ export const formatTaskReminderMessage = (task: any, _user?: any, reminder?: any
   if (task.type === "milestone") {
     timeLine = `📍 ${dateStr}`;
   } else if (task.type === "goal") {
-    const unit = task.unit ? ` ${escapeHtml(task.unit)}` : "";
-    timeLine = `🎯 ${task.current_value || 0}/${task.target_value || 1}${unit}`;
+    timeLine = `🎯 Mục tiêu`;
     if (task.deadline) timeLine += ` · hạn ${formatTime(task.deadline)} ${dateStr}`;
   } else if (task.type === "project") {
     timeLine = `📁 Dự án`;

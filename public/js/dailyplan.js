@@ -3,6 +3,20 @@
  * Kết nối REST API Backend Express & Prisma
  * Hỗ trợ 4 loại công việc: Khung giờ, Mốc thời điểm, Mục tiêu, Dự án lớn (Checklist)
  */
+// Định dạng hiển thị ngày giờ DD/MM/YYY và 24h
+this.deadlinePicker = flatpickr("#taskDeadline", {
+  enableTime: true,
+  time_24hr: true,
+  locale: "vn",
+  altInput: true,              // ô hiển thị cho người dùng
+  altFormat: "d/m/Y H:i",      // hiển thị: 29/11/2026 18:30
+  dateFormat: "Y-m-d\\TH:i",   // giá trị thật: 2026-11-29T18:30
+  altInputClass: "form-control",
+  allowInput: true,
+  minuteIncrement: 1,
+  static: true
+});
+
 
 // Định dạng ngày thành chuỗi YYYY-MM-DD
 function formatDateToISO(date) {
@@ -81,13 +95,7 @@ class DailyPlanApp {
     this.taskDeadlineGroup = document.getElementById('taskDeadlineGroup');
     this.taskDeadlineInput = document.getElementById('taskDeadline');
 
-    // Goal Fields Group
-    this.goalFieldsGroup = document.getElementById('goalFieldsGroup');
-    this.taskTargetValueInput = document.getElementById('taskTargetValue');
-    this.taskCurrentValueInput = document.getElementById('taskCurrentValue');
-    this.taskUnitInput = document.getElementById('taskUnit');
-
-    // Subtasks Fields Group
+    // Subtasks Fields Group (Goal & Project)
     this.subtasksFieldsGroup = document.getElementById('subtasksFieldsGroup');
     this.modalSubtasksList = document.getElementById('modalSubtasksList');
     this.btnAddSubtaskRow = document.getElementById('btnAddSubtaskRow');
@@ -283,26 +291,20 @@ class DailyPlanApp {
       if (this.taskStartLabel) this.taskStartLabel.innerText = 'Giờ bắt đầu';
       if (this.taskEndGroup) this.taskEndGroup.style.display = 'block';
       if (this.taskDeadlineGroup) this.taskDeadlineGroup.style.display = 'none';
-      if (this.goalFieldsGroup) this.goalFieldsGroup.style.display = 'none';
       if (this.subtasksFieldsGroup) this.subtasksFieldsGroup.style.display = 'none';
     } else if (type === 'milestone') {
       if (this.taskStartGroup) this.taskStartGroup.style.display = 'block';
       if (this.taskStartLabel) this.taskStartLabel.innerText = 'Thời điểm diễn ra';
       if (this.taskEndGroup) this.taskEndGroup.style.display = 'none';
       if (this.taskDeadlineGroup) this.taskDeadlineGroup.style.display = 'none';
-      if (this.goalFieldsGroup) this.goalFieldsGroup.style.display = 'none';
       if (this.subtasksFieldsGroup) this.subtasksFieldsGroup.style.display = 'none';
-    } else if (type === 'goal') {
+    } else if (type === 'goal' || type === 'project') {
       if (this.taskStartGroup) this.taskStartGroup.style.display = 'none';
       if (this.taskEndGroup) this.taskEndGroup.style.display = 'none';
-      if (this.taskDeadlineGroup) this.taskDeadlineGroup.style.display = 'block';
-      if (this.goalFieldsGroup) this.goalFieldsGroup.style.display = 'block';
-      if (this.subtasksFieldsGroup) this.subtasksFieldsGroup.style.display = 'none';
-    } else if (type === 'project') {
-      if (this.taskStartGroup) this.taskStartGroup.style.display = 'none';
-      if (this.taskEndGroup) this.taskEndGroup.style.display = 'none';
-      if (this.taskDeadlineGroup) this.taskDeadlineGroup.style.display = 'block';
-      if (this.goalFieldsGroup) this.goalFieldsGroup.style.display = 'none';
+      if (this.taskDeadlineGroup) {
+        this.taskDeadlineGroup.style.display = 'flex';
+        this.taskDeadlineGroup.style.flexDirection = 'column';
+      }
       if (this.subtasksFieldsGroup) this.subtasksFieldsGroup.style.display = 'block';
     }
   }
@@ -484,20 +486,15 @@ class DailyPlanApp {
   }
 
   getDeadlineWarningBadge(task) {
-    if (task.status === 'completed' || this.selectedDate !== TODAY_STR || !task.deadline) {
+    if (task.status === 'completed' || task.status === 'timeout' || !task.deadlineRaw) {
       return '';
     }
 
-    const now = new Date();
-    const nowMinutes = now.getHours() * 60 + now.getMinutes();
-    const parts = task.deadline.split(':');
-    if (parts.length < 2) return '';
-    const deadlineMinutes = parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
-    const diff = deadlineMinutes - nowMinutes;
+    const diffMinutes = Math.round((new Date(task.deadlineRaw).getTime() - Date.now()) / 60000);
 
-    if (diff > 0 && diff <= 60) {
-      return `<span class="badge-deadline-warning"><i class="bi bi-hourglass-split me-1"></i>Còn ${diff} phút</span>`;
-    } else if (diff <= 0) {
+    if (diffMinutes > 0 && diffMinutes <= 60) {
+      return `<span class="badge-deadline-warning"><i class="bi bi-hourglass-split me-1"></i>Còn ${diffMinutes} phút</span>`;
+    } else if (diffMinutes <= 0) {
       return `<span class="badge-deadline-overdue"><i class="bi bi-exclamation-triangle me-1"></i>Quá hạn</span>`;
     }
     return '';
@@ -569,18 +566,30 @@ class DailyPlanApp {
             ? item.remindTimeMinutes
             : (startDate && remindDate ? Math.round((startDate.getTime() - remindDate.getTime()) / 60000) : 15);
 
+          const scheduleDate = item.schedule?.datetime
+            ? new Date(item.schedule.datetime).toISOString().split('T')[0]
+            : null;
+          const deadlineInputVal = deadlineDate
+            ? `${formatDateToISO(deadlineDate)}T${formatTimeToHHMM(deadlineDate)}`
+            : '';
+          const deadlineDisplay = deadlineDate
+            ? `${String(deadlineDate.getDate()).padStart(2, '0')}/${String(deadlineDate.getMonth() + 1).padStart(2, '0')} ${formatTimeToHHMM(deadlineDate)}`
+            : null;
+
           return {
             id: item.id,
             title: item.title,
             note: item.note || '',
-            date: startDate ? formatDateToISO(startDate) : (deadlineDate ? formatDateToISO(deadlineDate) : this.selectedDate),
+            date: scheduleDate || (startDate ? formatDateToISO(startDate) : (deadlineDate ? formatDateToISO(deadlineDate) : this.selectedDate)),
+            scheduleDate: scheduleDate || (item.createdAt ? formatDateToISO(new Date(item.createdAt)) : this.selectedDate),
             type: item.type || 'time_block',
             startTime: formatTimeToHHMM(item.start),
             endTime: formatTimeToHHMM(item.end),
             deadline: formatTimeToHHMM(item.deadline),
-            target_value: item.target_value !== undefined && item.target_value !== null ? item.target_value : 1,
-            current_value: item.current_value !== undefined && item.current_value !== null ? item.current_value : 0,
-            unit: item.unit || '',
+            deadlineRaw: item.deadline || null,
+            deadlineDate: deadlineDate ? formatDateToISO(deadlineDate) : null,
+            deadlineInputVal,
+            deadlineDisplay,
             subtasks: Array.isArray(item.subtasks) ? item.subtasks : [],
             category: item.category || 'work',
             priority: item.priority || 'medium',
@@ -641,8 +650,18 @@ class DailyPlanApp {
     return this.tasks
       .filter((task) => {
         // Lọc theo ngày nếu đang ở chế độ xem 'today'
+        // Riêng loại 'goal' có deadline: hiển thị từ ngày tạo/lịch (scheduleDate) cho đến khi chưa hết deadline
         if (this.currentViewMode === 'today') {
-          if (task.date !== this.selectedDate) return false;
+          if (task.type === 'goal' && task.deadlineRaw) {
+            const isBeforeDeadline = new Date(task.deadlineRaw).getTime() > Date.now();
+            const isAfterStart = !task.scheduleDate || this.selectedDate >= task.scheduleDate;
+            const isBeforeEnd = !task.deadlineDate || this.selectedDate <= task.deadlineDate;
+            if (!isBeforeDeadline || !isAfterStart || !isBeforeEnd) {
+              return false;
+            }
+          } else if (task.date !== this.selectedDate) {
+            return false;
+          }
         }
 
         // Lọc theo loại công việc
@@ -802,25 +821,22 @@ class DailyPlanApp {
                 ${task.note ? `<div class="task-desc">${this.escapeHtml(task.note)}</div>` : ''}
 
                 <div class="task-badges mt-2">
-                  ${
-                    showPriority
-                      ? `<span class="badge-priority ${prio.class}" title="${prio.label}"><i class="bi ${prio.icon}"></i> <span class="badge-text">${prio.label}</span></span>`
-                      : ''
-                  }
-                  ${
-                    isHappening
-                      ? `<span class="badge-status status-happening"><i class="bi bi-play-circle-fill"></i> Đang diễn ra</span>`
-                      : isCompleted
-                      ? `<span class="badge-status status-completed"><i class="bi bi-check-circle-fill"></i> Đã xong</span>`
-                      : isTimeout
-                      ? `<span class="badge-status status-timeout"><i class="bi bi-clock-history"></i> Hết giờ</span>`
-                      : ''
-                  }
-                  ${
-                    showRemind
-                      ? `<span class="badge-remind" title="Nhắc trước ${task.remindTime} phút"><i class="bi bi-bell-fill text-warning"></i> <span class="badge-text">${task.remindTime}p</span></span>`
-                      : ''
-                  }
+                  ${showPriority
+          ? `<span class="badge-priority ${prio.class}" title="${prio.label}"><i class="bi ${prio.icon}"></i> <span class="badge-text">${prio.label}</span></span>`
+          : ''
+        }
+                  ${isHappening
+          ? `<span class="badge-status status-happening"><i class="bi bi-play-circle-fill"></i> Đang diễn ra</span>`
+          : isCompleted
+            ? `<span class="badge-status status-completed"><i class="bi bi-check-circle-fill"></i> Đã xong</span>`
+            : isTimeout
+              ? `<span class="badge-status status-timeout"><i class="bi bi-clock-history"></i> Hết giờ</span>`
+              : ''
+        }
+                  ${showRemind
+          ? `<span class="badge-remind" title="Nhắc trước ${task.remindTime} phút"><i class="bi bi-bell-fill text-warning"></i> <span class="badge-text">${task.remindTime}p</span></span>`
+          : ''
+        }
                 </div>
               </div>
             </div>
@@ -916,25 +932,23 @@ class DailyPlanApp {
       const showPriority = task.priority === 'high' || task.priority === 'low';
       const showRemind = task.remind && parseInt(task.remindTime, 10) > 0;
 
-      // Đổi đơn vị 'minutes' thành 'phút' khi hiển thị giao diện
-      const unitDisplay = task.unit === 'minutes' ? 'phút' : (task.unit || '');
       const warningBadge = this.getDeadlineWarningBadge(task);
+      const subtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
+      const completedCount = subtasks.filter((s) => s.is_completed).length;
+      const totalCount = subtasks.length;
+      const subtaskPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+      const subtasksListHtml = subtasks
+        .map(
+          (st) => `
+          <div class="subtask-item ${st.is_completed ? 'completed' : ''}" onclick="app.toggleSubtaskItem(${st.id})">
+            <input type="checkbox" class="subtask-checkbox" ${st.is_completed ? 'checked' : ''} onclick="event.stopPropagation(); app.toggleSubtaskItem(${st.id})">
+            <span>${this.escapeHtml(st.title)}</span>
+          </div>
+        `
+        )
+        .join('');
 
       if (task.type === 'goal') {
-        const cur = task.current_value || 0;
-        const target = task.target_value || 1;
-        const percent = Math.min(100, Math.round((cur / target) * 100));
-
-        // Nút bước mặc định:
-        // +15 nếu đơn vị là phút, +1 nếu mục tiêu đếm số lần nhỏ (< 10), +5 nếu target >= 10
-        const isMinuteUnit = task.unit === 'minutes' || task.unit === 'phút';
-        let defaultStepBtnHtml = '';
-        if (isMinuteUnit) {
-          defaultStepBtnHtml = `<button type="button" class="btn-target-step default-step" ${isTimeout ? 'disabled title="Mục tiêu đã hết thời gian"' : `onclick="app.stepTaskTarget(${task.id}, 15)" title="Tăng 15 phút"`}>+15</button>`;
-        } else if (target >= 10) {
-          defaultStepBtnHtml = `<button type="button" class="btn-target-step default-step" ${isTimeout ? 'disabled title="Mục tiêu đã hết thời gian"' : `onclick="app.stepTaskTarget(${task.id}, 5)" title="Tăng 5"`}>+5</button>`;
-        }
-
         html += `
           <div class="goal-card-item ${isCompleted ? 'completed' : ''} ${isTimeout ? 'status-timeout' : ''}" id="goal-card-${task.id}">
             <!-- (a) Checkbox + Tiêu đề + Thao tác -->
@@ -965,47 +979,28 @@ class DailyPlanApp {
             <!-- (b) Hạn & Cảnh báo -->
             <div class="d-flex align-items-center gap-2 mt-1 flex-wrap">
               <span class="badge bg-light text-secondary border small">
-                <i class="bi bi-clock me-1"></i>Hạn: ${task.deadline || 'Trong ngày'}
+                <i class="bi bi-clock me-1"></i>Hạn: ${task.deadlineDisplay || 'Trong ngày'}
               </span>
               ${isTimeout ? `<span class="badge-deadline-timeout"><i class="bi bi-clock-history me-1"></i>Đã hết hạn</span>` : warningBadge}
             </div>
             ${task.note ? `<div class="task-desc small mt-1 text-truncate">${this.escapeHtml(task.note)}</div>` : ''}
 
-            <!-- (c) Dòng tiến độ riêng biệt cùng thanh tiến độ rộng 100% -->
-            <div class="goal-row-progress mt-2">
-              <div class="d-flex justify-content-between align-items-center mb-1">
-                <span class="small fw-semibold ${isTimeout ? 'text-danger' : 'text-secondary'}">
-                  ${cur} / ${target} ${unitDisplay} (${percent}%) ${isTimeout ? '· <span class="fw-bold">Hết thời gian</span>' : ''}
-                </span>
-              </div>
-              <div class="target-progress-track">
-                <div class="target-progress-fill" style="width: ${percent}%;"></div>
-              </div>
-            </div>
-
-            <!-- (d) Hàng nút ở dưới flex-wrap -->
-            <div class="goal-row-actions d-flex align-items-center gap-1 flex-wrap mt-2">
-              <button type="button" class="btn-target-step" ${isTimeout ? 'disabled title="Mục tiêu đã hết thời gian"' : `onclick="app.stepTaskTarget(${task.id}, -1)" title="Giảm 1"`}>-1</button>
-              <button type="button" class="btn-target-step" ${isTimeout ? 'disabled title="Mục tiêu đã hết thời gian"' : `onclick="app.stepTaskTarget(${task.id}, 1)" title="Tăng 1"`}>+1</button>
-              ${defaultStepBtnHtml}
-
-              <!-- Popover ⋯ chứa +5, +30 và ô nhập số tùy ý -->
-              <div class="dropdown d-inline-block">
-                <button type="button" class="btn-target-more" ${isTimeout ? 'disabled title="Mục tiêu đã hết thời gian"' : 'data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="Thêm bước nhảy"'}>⋯</button>
-                <div class="dropdown-menu dropdown-menu-end p-2 shadow-sm target-popover-menu" style="min-width: 175px;">
-                  <div class="small fw-bold text-muted mb-1 px-1">Bước tăng nhanh</div>
-                  <div class="d-flex gap-1 mb-2">
-                    <button type="button" class="btn btn-sm btn-outline-secondary flex-1 py-1" onclick="app.stepTaskTarget(${task.id}, 5)">+5</button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary flex-1 py-1" onclick="app.stepTaskTarget(${task.id}, 30)">+30</button>
-                  </div>
-                  <div class="small fw-bold text-muted mb-1 px-1">Tùy chỉnh số lượng</div>
-                  <div class="input-group input-group-sm">
-                    <input type="number" class="form-control" id="customDelta_${task.id}" placeholder="+/- số" onkeydown="if(event.key==='Enter'){ const v=parseInt(this.value,10); if(!isNaN(v)&&v!==0){ app.stepTaskTarget(${task.id}, v); } }">
-                    <button class="btn btn-primary" type="button" onclick="const input = document.getElementById('customDelta_${task.id}'); const v=parseInt(input.value,10); if(!isNaN(v)&&v!==0){ app.stepTaskTarget(${task.id}, v); }">Lưu</button>
-                  </div>
+            ${totalCount > 0 ? `
+              <!-- (c) Tiến độ hạng mục -->
+              <div class="goal-row-progress mt-2">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="small fw-semibold text-secondary">
+                    <i class="bi bi-list-task me-1"></i>Hạng mục: ${completedCount}/${totalCount} (${subtaskPercent}%)
+                  </span>
+                </div>
+                <div class="subtasks-progress-bar">
+                  <div class="subtasks-progress-fill" style="width: ${subtaskPercent}%;"></div>
                 </div>
               </div>
+              <div class="subtasks-list mt-2">${subtasksListHtml}</div>
+            ` : ''}
 
+            <div class="d-flex align-items-center gap-1 mt-2">
               <div class="ms-auto d-flex align-items-center gap-1">
                 ${showPriority ? `<span class="badge-priority ${prio.class} py-0 px-1" style="font-size: 0.68rem;">${prio.label}</span>` : ''}
                 ${showRemind ? `<span class="badge-remind py-0 px-1" style="font-size: 0.68rem;" title="Nhắc trước ${task.remindTime}p"><i class="bi bi-bell-fill text-warning"></i> ${task.remindTime}p</span>` : ''}
@@ -1016,22 +1011,6 @@ class DailyPlanApp {
           </div>
         `;
       } else if (task.type === 'project') {
-        const subtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
-        const completedCount = subtasks.filter((s) => s.is_completed).length;
-        const totalCount = subtasks.length;
-        const percent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
-
-        const subtasksListHtml = subtasks
-          .map(
-            (st) => `
-            <div class="subtask-item ${st.is_completed ? 'completed' : ''}" onclick="app.toggleSubtaskItem(${st.id})">
-              <input type="checkbox" class="subtask-checkbox" ${st.is_completed ? 'checked' : ''} onclick="event.stopPropagation(); app.toggleSubtaskItem(${st.id})">
-              <span>${this.escapeHtml(st.title)}</span>
-            </div>
-          `
-          )
-          .join('');
-
         html += `
           <div class="project-card-item ${isCompleted ? 'completed' : ''}" id="goal-card-${task.id}">
             <!-- (a) Checkbox + Tiêu đề + Thao tác -->
@@ -1063,7 +1042,7 @@ class DailyPlanApp {
             <!-- (b) Hạn & Cảnh báo -->
             <div class="d-flex align-items-center gap-2 mt-1 flex-wrap">
               <span class="badge bg-light text-secondary border small">
-                <i class="bi bi-clock me-1"></i>Hạn: ${task.deadline || 'Trong ngày'}
+                <i class="bi bi-clock me-1"></i>Hạn: ${task.deadlineDisplay || 'Trong ngày'}
               </span>
               ${warningBadge}
             </div>
@@ -1073,11 +1052,11 @@ class DailyPlanApp {
             <div class="goal-row-progress mt-2">
               <div class="d-flex justify-content-between align-items-center mb-1">
                 <span class="small fw-semibold text-secondary">
-                  <i class="bi bi-list-task me-1"></i>Việc con: ${completedCount}/${totalCount} (${percent}%)
+                  <i class="bi bi-list-task me-1"></i>Việc con: ${completedCount}/${totalCount} (${subtaskPercent}%)
                 </span>
               </div>
               <div class="subtasks-progress-bar">
-                <div class="subtasks-progress-fill" style="width: ${percent}%;"></div>
+                <div class="subtasks-progress-fill" style="width: ${subtaskPercent}%;"></div>
               </div>
             </div>
 
@@ -1124,9 +1103,6 @@ class DailyPlanApp {
     this.taskStartInput.value = defaultStart;
     this.taskEndInput.value = defaultEnd;
     this.taskDeadlineInput.value = '';
-    this.taskTargetValueInput.value = '3';
-    this.taskCurrentValueInput.value = '0';
-    this.taskUnitInput.value = '';
 
     if (this.modalSubtasksList) {
       this.modalSubtasksList.innerHTML = '';
@@ -1167,10 +1143,7 @@ class DailyPlanApp {
 
     this.taskStartInput.value = task.startTime || '';
     this.taskEndInput.value = task.endTime || '';
-    this.taskDeadlineInput.value = task.deadline || '';
-    this.taskTargetValueInput.value = task.target_value ?? 1;
-    this.taskCurrentValueInput.value = task.current_value ?? 0;
-    this.taskUnitInput.value = task.unit || '';
+    this.taskDeadlineInput.value = task.deadlineInputVal || '';
 
     // Load subtasks
     if (this.modalSubtasksList) {
@@ -1227,18 +1200,18 @@ class DailyPlanApp {
     const selectedTypeInput = document.querySelector('input[name="taskType"]:checked');
     const type = selectedTypeInput ? selectedTypeInput.value : 'time_block';
 
-    // Lấy danh sách subtasks nếu là project
+    // Lấy danh sách hạng mục / subtasks nếu là goal hoặc project
     const subtasks = [];
-    if (type === 'project' && this.modalSubtasksList) {
-      this.modalSubtasksList.querySelectorAll('.input-group').forEach((row, index) => {
+    if ((type === 'goal' || type === 'project') && this.modalSubtasksList) {
+      this.modalSubtasksList.querySelectorAll('.input-group').forEach((row) => {
         const input = row.querySelector('.subtask-modal-input');
         const check = row.querySelector('.subtask-modal-check');
         const stTitle = input ? input.value.trim() : '';
         if (stTitle) {
           subtasks.push({
             title: stTitle,
+            status: check && check.checked ? 'done' : 'todo',
             is_completed: check ? check.checked : false,
-            order: index,
           });
         }
       });
@@ -1246,10 +1219,10 @@ class DailyPlanApp {
 
     const taskDate = this.taskDateInput.value || this.selectedDate;
 
-    // Tính toán deadline ISO nếu có
+    // Tính toán deadline ISO nếu có (input datetime-local trả về YYYY-MM-DDTHH:mm)
     let deadlineIso = null;
     if (this.taskDeadlineInput.value) {
-      deadlineIso = `${taskDate}T${this.taskDeadlineInput.value}:00`;
+      deadlineIso = `${this.taskDeadlineInput.value}:00`;
     }
 
     const taskPayload = {
@@ -1260,10 +1233,10 @@ class DailyPlanApp {
       start: (type === 'time_block' || type === 'milestone') ? this.taskStartInput.value : null,
       end: (type === 'time_block') ? this.taskEndInput.value : null,
       deadline: deadlineIso,
-      target_value: type === 'goal' ? (parseInt(this.taskTargetValueInput.value, 10) || 1) : null,
-      current_value: type === 'goal' ? (parseInt(this.taskCurrentValueInput.value, 10) || 0) : null,
-      unit: type === 'goal' ? this.taskUnitInput.value.trim() : null,
-      subtasks: type === 'project' ? subtasks : undefined,
+      target_value: null,
+      current_value: null,
+      unit: null,
+      subtasks: (type === 'goal' || type === 'project') ? subtasks : undefined,
       category: this.taskCategoryInput.value,
       priority: this.taskPriorityInput.value,
       status: this.taskStatusInput.value,
@@ -1451,8 +1424,8 @@ class DailyPlanApp {
       clearTimeout(pending.timer);
       clearInterval(pending.countdownInterval);
       try {
-        fetch(`/api/tasks/${taskId}`, { method: 'DELETE', keepalive: true }).catch(() => {});
-      } catch (e) {}
+        fetch(`/api/tasks/${taskId}`, { method: 'DELETE', keepalive: true }).catch(() => { });
+      } catch (e) { }
       this.tasks = this.tasks.filter((t) => t.id !== taskId);
     });
     this.pendingDeletions.clear();

@@ -7,10 +7,11 @@ import {
   updateExistingTask,
   deleteExistingTask,
   toggleTaskCompletion,
-  incrementTaskTarget,
   toggleSubtaskCompletion,
+  copyDayTasks,
+  copyWeekTasks,
 } from "../services/task.service.js";
-import { CreateTaskDTO, UpdateTaskDTO } from "../types/task.types.js";
+import { CreateTaskDTO, UpdateTaskDTO, StepStatus } from "../types/task.types.js";
 import { AuthenticatedRequest } from "../middlewares/auth.middleware.js";
 
 const parseParamId = (idParam: string | string[] | undefined): number => {
@@ -24,9 +25,8 @@ export const getTasks = async (req: AuthenticatedRequest, res: Response, next: N
     const date = req.query.date as string | undefined;
     const from = req.query.from as string | undefined;
     const to = req.query.to as string | undefined;
-    const scheduleId = req.query.schedule_id ? parseInt(req.query.schedule_id as string, 10) : undefined;
 
-    const tasks = await getAllTasks(userId, date, scheduleId, from, to);
+    const tasks = await getAllTasks(userId, date, from, to);
     return successResponse(res, "Lấy danh sách công việc thành công", tasks);
   } catch (error) {
     next(error);
@@ -82,23 +82,12 @@ export const toggleTask = async (req: AuthenticatedRequest, res: Response, next:
   }
 };
 
-export const changeTaskTarget = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
-  try {
-    const userId = req.user?.id || 1;
-    const id = parseParamId(req.params.id);
-    const delta = typeof req.body?.delta === "number" ? req.body.delta : 1;
-    const updated = await incrementTaskTarget(id, userId, delta);
-    return successResponse(res, "Cập nhật tiến độ mục tiêu thành công", updated);
-  } catch (error) {
-    next(error);
-  }
-};
-
 export const toggleSubtask = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
   try {
     const userId = req.user?.id || 1;
     const subtaskId = parseParamId(req.params.subtaskId);
-    const result = await toggleSubtaskCompletion(subtaskId, userId);
+    const status = req.body?.status as StepStatus | undefined;
+    const result = await toggleSubtaskCompletion(subtaskId, userId, status);
     return successResponse(res, "Cập nhật công việc con thành công", result);
   } catch (error) {
     next(error);
@@ -111,6 +100,44 @@ export const deleteTask = async (req: AuthenticatedRequest, res: Response, next:
     const id = parseParamId(req.params.id);
     await deleteExistingTask(id, userId);
     return successResponse(res, "Xóa công việc thành công", null);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const copyDay = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+  try {
+    const userId = req.user?.id || 1;
+    const { fromDate, toDates, onConflict } = req.body;
+    if (!fromDate || !toDates) {
+      return errorResponse(res, "Thiếu thông tin fromDate hoặc toDates", 400);
+    }
+    const result = await copyDayTasks(userId, fromDate, toDates, onConflict);
+    return successResponse(
+      res,
+      `Đã sao chép ${result.created} công việc (bỏ qua ${result.skipped})`,
+      result
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const copyWeek = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+  try {
+    const userId = req.user?.id || 1;
+    const { fromWeekStart, toWeekStart, onConflict, dryRun } = req.body;
+    if (!fromWeekStart || !toWeekStart) {
+      return errorResponse(res, "Thiếu thông tin fromWeekStart hoặc toWeekStart", 400);
+    }
+    const result = await copyWeekTasks(userId, fromWeekStart, toWeekStart, onConflict, Boolean(dryRun));
+    return successResponse(
+      res,
+      dryRun
+        ? `Sẽ tạo ${result.created} công việc, bỏ qua ${result.skipped} công việc`
+        : `Đã sao chép ${result.created} công việc (bỏ qua ${result.skipped})`,
+      result
+    );
   } catch (error) {
     next(error);
   }
