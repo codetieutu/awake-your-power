@@ -1,3 +1,6 @@
+V2.2.3: 23h30 07/12/2026
+  - Vào 6h sáng mỗi ngày hệ thống sẽ thông báo các công việc qua telegram
+  
 V2.2.2: 21h20 29/11/2026
   - Chỉnh sửa hiển thị:
     + Các task chỉ hiển thị ở ngày có deadline -> trải đều từ ngày tạo tới ngày deadline
