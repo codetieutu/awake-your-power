@@ -8,6 +8,7 @@ import {
   deleteExistingTask,
   toggleTaskCompletion,
   toggleSubtaskCompletion,
+  reorderTaskSubtasks,
   copyDayTasks,
   copyWeekTasks,
 } from "../services/task.service.js";
@@ -89,6 +90,18 @@ export const toggleSubtask = async (req: AuthenticatedRequest, res: Response, ne
     const status = req.body?.status as StepStatus | undefined;
     const result = await toggleSubtaskCompletion(subtaskId, userId, status);
     return successResponse(res, "Cập nhật công việc con thành công", result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const reorderSubtasks = async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+  try {
+    const userId = req.user?.id || 1;
+    const taskId = parseParamId(req.params.id);
+    const { subtaskIds } = req.body || {};
+    const subtasks = await reorderTaskSubtasks(taskId, userId, subtaskIds);
+    return successResponse(res, "Cập nhật thứ tự công việc con thành công", subtasks);
   } catch (error) {
     next(error);
   }

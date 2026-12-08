@@ -277,6 +277,15 @@ class DailyPlanApp {
       this.addSubtaskRowToModal();
     });
 
+    // Kéo thả sắp xếp công việc con trong Modal (SortableJS)
+    if (typeof Sortable !== 'undefined' && this.modalSubtasksList) {
+      new Sortable(this.modalSubtasksList, {
+        animation: 150,
+        handle: '.modal-subtask-handle',
+        ghostClass: 'subtask-ghost',
+      });
+    }
+
     // Lưu công việc trong form Modal
     this.taskForm?.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -317,6 +326,9 @@ class DailyPlanApp {
     div.className = 'input-group input-group-sm';
     div.id = rowId;
     div.innerHTML = `
+      <span class="input-group-text bg-white modal-subtask-handle" title="Kéo để sắp xếp">
+        <i class="bi bi-grip-vertical text-muted"></i>
+      </span>
       <span class="input-group-text bg-white">
         <input class="form-check-input mt-0 subtask-modal-check" type="checkbox" ${is_completed ? 'checked' : ''}>
       </span>
@@ -940,7 +952,10 @@ class DailyPlanApp {
       const subtasksListHtml = subtasks
         .map(
           (st) => `
-          <div class="subtask-item ${st.is_completed ? 'completed' : ''}" onclick="app.toggleSubtaskItem(${st.id})">
+          <div class="subtask-item ${st.is_completed ? 'completed' : ''}" data-subtask-id="${st.id}" onclick="app.toggleSubtaskItem(${st.id})">
+            <span class="subtask-drag-handle" title="Kéo để sắp xếp" onclick="event.stopPropagation()">
+              <i class="bi bi-grip-vertical"></i>
+            </span>
             <input type="checkbox" class="subtask-checkbox" ${st.is_completed ? 'checked' : ''} onclick="event.stopPropagation(); app.toggleSubtaskItem(${st.id})">
             <span>${this.escapeHtml(st.title)}</span>
           </div>
@@ -997,7 +1012,7 @@ class DailyPlanApp {
                   <div class="subtasks-progress-fill" style="width: ${subtaskPercent}%;"></div>
                 </div>
               </div>
-              <div class="subtasks-list mt-2">${subtasksListHtml}</div>
+              <div class="subtasks-list mt-2" data-task-id="${task.id}">${subtasksListHtml}</div>
             ` : ''}
 
             <div class="d-flex align-items-center gap-1 mt-2">
@@ -1061,7 +1076,7 @@ class DailyPlanApp {
             </div>
 
             <!-- Danh sách việc con -->
-            ${subtasks.length > 0 ? `<div class="subtasks-list mt-2">${subtasksListHtml}</div>` : ''}
+            ${subtasks.length > 0 ? `<div class="subtasks-list mt-2" data-task-id="${task.id}">${subtasksListHtml}</div>` : ''}
 
             <div class="d-flex align-items-center gap-1 mt-2">
               <div class="ms-auto d-flex align-items-center gap-1">
@@ -1076,6 +1091,61 @@ class DailyPlanApp {
     });
 
     this.goalsProjectsContainer.innerHTML = html;
+    this.initSubtasksSortable();
+  }
+
+  // Khởi tạo SortableJS cho danh sách subtask trên từng thẻ Goal / Project
+  initSubtasksSortable() {
+    if (typeof Sortable === 'undefined' || !this.goalsProjectsContainer) return;
+    const lists = this.goalsProjectsContainer.querySelectorAll('.subtasks-list[data-task-id]');
+    lists.forEach((listEl) => {
+      const taskId = parseInt(listEl.dataset.taskId, 10);
+      if (!taskId) return;
+      new Sortable(listEl, {
+        animation: 150,
+        handle: '.subtask-drag-handle',
+        ghostClass: 'subtask-ghost',
+        chosenClass: 'subtask-chosen',
+        dragClass: 'subtask-drag',
+        onEnd: async () => {
+          const orderedIds = Array.from(listEl.querySelectorAll('.subtask-item[data-subtask-id]'))
+            .map((el) => parseInt(el.dataset.subtaskId, 10))
+            .filter((id) => !isNaN(id));
+          if (orderedIds.length > 0) {
+            await this.reorderSubtasks(taskId, orderedIds);
+          }
+        },
+      });
+    });
+  }
+
+  // Gửi API cập nhật thứ tự subtask sau khi kéo thả
+  async reorderSubtasks(taskId, subtaskIds) {
+    const task = this.tasks.find((t) => t.id === taskId);
+    if (task && Array.isArray(task.subtasks)) {
+      const mapById = new Map(task.subtasks.map((st) => [st.id, st]));
+      const reorderedLocal = subtaskIds.map((id) => mapById.get(id)).filter(Boolean);
+      const remainingLocal = task.subtasks.filter((st) => !subtaskIds.includes(st.id));
+      task.subtasks = [...reorderedLocal, ...remainingLocal];
+    }
+
+    try {
+      const res = await fetch(`/api/tasks/${taskId}/subtasks/reorder`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subtaskIds }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        alert(data.message || 'Không thể lưu thứ tự công việc con');
+        await this.fetchTasks();
+      } else if (task && Array.isArray(data.data)) {
+        task.subtasks = data.data;
+      }
+    } catch (err) {
+      alert('Lỗi kết nối khi lưu thứ tự công việc con');
+      await this.fetchTasks();
+    }
   }
 
   escapeHtml(str) {

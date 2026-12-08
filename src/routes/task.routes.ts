@@ -7,6 +7,7 @@ import {
   deleteTask,
   toggleTask,
   toggleSubtask,
+  reorderSubtasks,
   copyDay,
   copyWeek,
 } from "../controllers/task.controller.js";
@@ -24,6 +25,7 @@ router.get("/:id", getSingleTask);
 router.post("/", createTask);
 router.put("/:id", updateTask);
 router.patch("/:id/toggle", toggleTask);
+router.patch("/:id/subtasks/reorder", reorderSubtasks);
 router.patch("/subtasks/:subtaskId/toggle", toggleSubtask);
 router.delete("/:id", deleteTask);
 
