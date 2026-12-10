@@ -11,6 +11,8 @@ import {
 } from "../services/auth.service.js";
 import { successResponse, errorResponse } from "../utils/response.js";
 
+const expired = parseInt(config.tokenExpired)
+
 // 1. Display login page (EJS)
 export const renderLoginPage = (req: Request, res: Response) => {
   // if user is already logged in, redirect to home page
@@ -71,10 +73,11 @@ export const handleGoogleCallback = async (req: Request, res: Response, next: Ne
     }
 
     // Đăng nhập thành công -> lưu token vào cookie
+
     res.cookie("auth_token", result.token, {
       httpOnly: true,
       secure: config.nodeEnv === "production",
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 ngày
+      maxAge: expired * 24 * 60 * 60 * 1000,
       sameSite: "lax",
     });
 
@@ -110,7 +113,7 @@ export const handleGoogleCredential = async (req: Request, res: Response, next: 
     res.cookie("auth_token", result.token, {
       httpOnly: true,
       secure: config.nodeEnv === "production",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      maxAge: expired * 24 * 60 * 60 * 1000,
       sameSite: "lax",
     });
 

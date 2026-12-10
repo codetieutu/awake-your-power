@@ -1,0 +1,94 @@
+    <!-- Lớp phủ mờ khi mở Menu trên Mobile -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    <!-- ==================== THANH ĐIỀU HƯỚNG BÊN TRÁI (SIDEBAR) ==================== -->
+    <aside class="app-sidebar" id="appSidebar">
+      <div class="sidebar-header">
+        <a href="/" class="brand-link">
+          <div class="brand-icon">
+            <i class="bi bi-calendar-check-fill"></i>
+          </div>
+          <span class="brand-text">DailyPlan</span>
+        </a>
+        <button class="sidebar-toggle-btn d-none d-lg-flex" id="sidebarToggleBtn"
+          title="Thu gọn / Mở rộng thanh điều hướng">
+          <i class="bi bi-layout-sidebar-inset"></i>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-title">Kế hoạch</div>
+        <% const isDaily = typeof activePage === 'undefined' || activePage === 'daily'; %>
+        <% const isWeek = typeof activePage !== 'undefined' && activePage === 'week'; %>
+        <a href="<%= isDaily ? '#' : '/' %>" class="sidebar-nav-link" <% if (isDaily) { %>data-nav="dashboard"<% } %>>
+          <i class="bi bi-grid-1x2"></i>
+          <span>Tổng quan</span>
+        </a>
+        <a href="<%= isDaily ? '#' : '/' %>" class="sidebar-nav-link <%= isDaily ? 'active' : '' %>" <% if (isDaily) { %>data-nav="today"<% } %>>
+          <i class="bi bi-calendar-event"></i>
+          <span>Lịch hôm nay</span>
+          <% if (isDaily) { %>
+            <span class="badge-counter" id="badgeTodayCount">0</span>
+          <% } %>
+        </a>
+        <a href="/week" class="sidebar-nav-link <%= isWeek ? 'active' : '' %>" data-nav="week">
+          <i class="bi bi-calendar-week"></i>
+          <span>Lịch tuần</span>
+        </a>
+        <a href="<%= isDaily ? '#' : '/' %>" class="sidebar-nav-link" <% if (isDaily) { %>data-nav="all-tasks"<% } %>>
+          <i class="bi bi-list-task"></i>
+          <span>Tất cả công việc</span>
+          <% if (isDaily) { %>
+            <span class="badge-counter" id="badgeAllCount">0</span>
+          <% } %>
+        </a>
+        <a href="<%= isDaily ? '#' : '/' %>" class="sidebar-nav-link" <% if (isDaily) { %>data-nav="completed"<% } %>>
+          <i class="bi bi-check2-circle"></i>
+          <span>Đã hoàn thành</span>
+          <% if (isDaily) { %>
+            <span class="badge-counter" id="badgeCompletedCount">0</span>
+          <% } %>
+        </a>
+
+        <div class="nav-section-title">Tài khoản</div>
+        <a href="/profile" class="sidebar-nav-link">
+          <i class="bi bi-person-circle"></i>
+          <span>Hồ sơ cá nhân</span>
+        </a>
+        <% if (typeof hasAdminAccess !== 'undefined' && hasAdminAccess) { %>
+          <a href="/admin" class="sidebar-nav-link">
+            <i class="bi bi-shield"></i>
+            <span>Trang Quản trị</span>
+          </a>
+        <% } %>
+        <% if (isWeek) { %>
+          <a href="/logout" class="sidebar-nav-link text-danger">
+            <i class="bi bi-box-arrow-right"></i>
+            <span>Đăng xuất</span>
+          </a>
+        <% } %>
+      </nav>
+
+      <!-- Sidebar Footer (Chuyển đến trang Hồ sơ cá nhân & Cài đặt) -->
+      <div class="sidebar-footer">
+        <a href="/profile" class="<%= isWeek ? 'user-profile-badge' : 'user-profile-widget' %> text-decoration-none" title="Xem hồ sơ & Cài đặt">
+          <% if (user.avatar_url) { %>
+            <img src="<%= user.avatar_url %>" alt="Avatar" class="user-avatar-sm">
+          <% } else { %>
+            <div class="user-avatar-initials">
+              <%= user.name ? user.name.charAt(0).toUpperCase() : 'U' %>
+            </div>
+          <% } %>
+          <div class="user-meta">
+            <div class="user-name">
+              <%= user.name %>
+            </div>
+            <span class="user-role-badge">
+              <i class="bi bi-patch-check-fill"></i>
+              <%= user.role.toUpperCase() %>
+            </span>
+          </div>
+          <i class="bi bi-gear-fill text-muted ms-auto fs-6" title="Cài đặt tài khoản"></i>
+        </a>
+      </div>
+    </aside>

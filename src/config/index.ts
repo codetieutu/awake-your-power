@@ -7,6 +7,7 @@ export interface AppConfig {
   port: number;
   nodeEnv: string;
   jwtSecret: string;
+  tokenExpired: string
   googleClientId: string;
   googleClientSecret: string;
   googleCallbackUrl: string;
@@ -20,6 +21,7 @@ export const config: AppConfig = {
   port,
   nodeEnv: process.env.NODE_ENV || "development",
   jwtSecret: process.env.JWT_SECRET || "anh-em-secret-key-2026",
+  tokenExpired: process.env.TOKEN_EXPIRED || '7d',
   googleClientId: process.env.GOOGLE_CLIENT_ID || "",
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
   googleCallbackUrl:
