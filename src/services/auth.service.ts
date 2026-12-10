@@ -1,6 +1,6 @@
 import prisma from "../config/prisma.js";
 import { config } from "../config/index.js";
-import jwt from "jsonwebtoken";
+import jwt, { SignOptions } from "jsonwebtoken";
 
 export interface GoogleUserProfile {
   google_id: string;
@@ -101,7 +101,7 @@ export const generateToken = (user: { id: number; email: string; role: string; s
       status: user.status,
     },
     config.jwtSecret,
-    { expiresIn: config.tokenExpired }
+    { expiresIn: config.tokenExpired as SignOptions["expiresIn"] }
   );
 };
 

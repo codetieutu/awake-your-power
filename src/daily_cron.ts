@@ -82,12 +82,8 @@ async function sendDailyDigest() {
     }
 }
 
-(() => {
-    sendDailyDigest()
-})()
-
-// export function startDailyDigest() {
-//     cron.schedule('0 6 * * *', sendDailyDigest, {
-//         timezone: 'Asia/Ho_Chi_Minh',
-//     });
-// }
+export function startDailyDigest() {
+    cron.schedule('0 6 * * *', sendDailyDigest, {
+        timezone: 'Asia/Ho_Chi_Minh',
+    });
+}
