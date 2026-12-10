@@ -20,6 +20,7 @@ export interface Subtask {
   task_id: number;
   title: string;
   status: StepStatus;
+  position?: number;
   comletedAt?: Date;
   is_completed?: boolean;
   createdAt?: Date;
@@ -54,6 +55,7 @@ export interface CreateSubtaskDTO {
   title: string;
   status?: StepStatus;
   is_completed?: boolean;
+  position?: number;
 }
 
 export interface CreateTaskDTO {

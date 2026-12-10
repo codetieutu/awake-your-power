@@ -1843,6 +1843,46 @@ body {
   font-size: 0.82rem;
   color: #334155;
   cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 6px;
+  transition: background-color 0.15s ease;
+}
+
+.subtask-item:hover {
+  background-color: rgba(148, 163, 184, 0.12);
+}
+
+.subtask-drag-handle,
+.modal-subtask-handle {
+  cursor: grab;
+  color: #94a3b8;
+  display: inline-flex;
+  align-items: center;
+  touch-action: none;
+}
+
+.subtask-drag-handle:hover,
+.modal-subtask-handle:hover {
+  color: #475569;
+}
+
+.subtask-drag-handle:active,
+.modal-subtask-handle:active {
+  cursor: grabbing;
+}
+
+.subtask-ghost {
+  opacity: 0.45;
+  background-color: #e2e8f0;
+  border-radius: 6px;
+}
+
+.subtask-chosen {
+  background-color: #f1f5f9;
+}
+
+.subtask-drag {
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
 }
 
 .subtask-item.completed span {

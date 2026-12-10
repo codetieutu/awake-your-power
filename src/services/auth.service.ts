@@ -101,7 +101,7 @@ export const generateToken = (user: { id: number; email: string; role: string; s
       status: user.status,
     },
     config.jwtSecret,
-    { expiresIn: "7d" }
+    { expiresIn: config.tokenExpired }
   );
 };
 

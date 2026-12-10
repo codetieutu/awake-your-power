@@ -17,6 +17,8 @@ const mapSubtaskCompat = (subtask: any) => {
   };
 };
 
+const SUBTASK_ORDER_BY = [{ position: "asc" as const }, { id: "asc" as const }];
+
 /**
  * Chuyển đổi mảng subtasks đầu vào thành dữ liệu tạo mới cho Prisma
  */
@@ -28,6 +30,7 @@ const buildSubtasksCreateData = (taskId: number, subtasks: (string | CreateSubta
           task_id: taskId,
           title: st.trim(),
           status: "todo" as StepStatus,
+          position: undefined as number | undefined,
         };
       }
       const status: StepStatus =
@@ -40,9 +43,16 @@ const buildSubtasksCreateData = (taskId: number, subtasks: (string | CreateSubta
         task_id: taskId,
         title: (st.title || "").trim(),
         status,
+        position: typeof st.position === "number" ? st.position : undefined,
       };
     })
-    .filter((s) => s.title.length > 0);
+    .filter((s) => s.title.length > 0)
+    .map((s, index) => ({
+      task_id: s.task_id,
+      title: s.title,
+      status: s.status,
+      position: s.position ?? index,
+    }));
 };
 
 /**
@@ -134,7 +144,7 @@ export const getAllTasks = async (
   const includeOptions = {
     schedule: true,
     subtasks: {
-      orderBy: { id: "asc" as const },
+      orderBy: SUBTASK_ORDER_BY,
     },
   };
 
@@ -425,7 +435,7 @@ const copyTasksBetweenPairs = async (
           status: { not: "deleted" },
         },
         include: {
-          subtasks: { orderBy: { id: "asc" } },
+          subtasks: { orderBy: SUBTASK_ORDER_BY },
           reminders: { where: { status: { not: "deleted" } } },
         },
         orderBy: { start: "asc" },
@@ -804,7 +814,7 @@ export const updateExistingTask = async (
     },
     include: {
       subtasks: {
-        orderBy: { id: "asc" },
+        orderBy: SUBTASK_ORDER_BY,
       },
       reminders: {
         where: { status: { not: "deleted" } },
@@ -839,7 +849,7 @@ export const toggleTaskCompletion = async (id: number, userId: number) => {
     },
     include: {
       subtasks: {
-        orderBy: { id: "asc" },
+        orderBy: SUBTASK_ORDER_BY,
       },
       reminders: {
         where: { status: { not: "deleted" } },
@@ -960,7 +970,7 @@ export const toggleSubtaskCompletion = async (
     },
     include: {
       subtasks: {
-        orderBy: { id: "asc" },
+        orderBy: SUBTASK_ORDER_BY,
       },
       reminders: {
         where: { status: { not: "deleted" } },
@@ -980,4 +990,74 @@ export const toggleSubtaskCompletion = async (
     subtask: mapSubtaskCompat(updatedSubtask),
     task: mapTaskWithReminderCompat(updatedTask),
   };
+};
+
+/**
+ * Cập nhật thứ tự hiển thị (position) của danh sách Subtask thuộc một Task
+ */
+export const reorderTaskSubtasks = async (
+  taskId: number,
+  userId: number,
+  subtaskIds: number[]
+) => {
+  if (!Array.isArray(subtaskIds) || subtaskIds.length === 0) {
+    const err: any = new Error("Danh sách subtaskIds không hợp lệ");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const normalizedIds = subtaskIds.map((id) => Number(id));
+  if (normalizedIds.some((id) => !Number.isInteger(id) || id <= 0)) {
+    const err: any = new Error("subtaskIds phải là mảng số nguyên dương");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const task = await prisma.task.findFirst({
+    where: {
+      id: taskId,
+      status: { not: "deleted" },
+      schedule: {
+        user_id: userId,
+      },
+    },
+    include: {
+      subtasks: {
+        orderBy: SUBTASK_ORDER_BY,
+      },
+    },
+  });
+
+  if (!task) {
+    const err: any = new Error("Không tìm thấy công việc hoặc bạn không có quyền");
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const validSubtaskIds = new Set(task.subtasks.map((st) => st.id));
+  const uniqueRequestedIds = Array.from(new Set(normalizedIds)).filter((id) =>
+    validSubtaskIds.has(id)
+  );
+
+  // Giữ lại các subtask còn lại (nếu client gửi thiếu) ở phía sau để không mất thứ tự
+  const remainingIds = task.subtasks
+    .map((st) => st.id)
+    .filter((id) => !uniqueRequestedIds.includes(id));
+  const finalOrder = [...uniqueRequestedIds, ...remainingIds];
+
+  await prisma.$transaction(
+    finalOrder.map((subtaskId, index) =>
+      prisma.subtask.update({
+        where: { id: subtaskId },
+        data: { position: index },
+      })
+    )
+  );
+
+  const reordered = await prisma.subtask.findMany({
+    where: { task_id: taskId },
+    orderBy: SUBTASK_ORDER_BY,
+  });
+
+  return reordered.map(mapSubtaskCompat);
 };

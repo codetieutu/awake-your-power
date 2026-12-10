@@ -180,6 +180,14 @@ class WeekPlanApp {
     this.btnAddSubtaskRow?.addEventListener('click', () => {
       this.addSubtaskRowToModal();
     });
+
+    if (typeof Sortable !== 'undefined' && this.modalSubtasksList) {
+      new Sortable(this.modalSubtasksList, {
+        animation: 150,
+        handle: '.modal-subtask-handle',
+        ghostClass: 'subtask-ghost',
+      });
+    }
   }
 
   shiftWeek(days) {
@@ -545,6 +553,9 @@ class WeekPlanApp {
     const row = document.createElement('div');
     row.className = 'input-group input-group-sm mb-1';
     row.innerHTML = `
+      <span class="input-group-text bg-white modal-subtask-handle" title="Kéo để sắp xếp">
+        <i class="bi bi-grip-vertical text-muted"></i>
+      </span>
       <div class="input-group-text bg-white">
         <input class="form-check-input mt-0 subtask-modal-check" type="checkbox" ${isCompleted ? 'checked' : ''}>
       </div>
