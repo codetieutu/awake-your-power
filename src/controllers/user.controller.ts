@@ -78,7 +78,7 @@ export const testTelegramNotification = async (req: AuthenticatedRequest, res: R
 
     const testMessage = `🤖 <b>DAILYPLAN - THÔNG BÁO THỬ NGHIỆM</b>\n━━━━━━━━━━━━━━━━━━━━\nXin chào <b>${user.name}</b>! 👋\n\nChúc mừng bạn đã kết nối thành công tài khoản DailyPlan với Telegram Bot.\n\n⏰ <b>Thời điểm kiểm tra:</b> ${now}\n🎯 <b>Trạng thái:</b> Sẵn sàng nhận thông báo nhắc lịch trình công việc!\n━━━━━━━━━━━━━━━━━━━━`;
 
-    const sent = await sendTelegramMessage(user.telegram_chat_id, testMessage);
+    const sent = await sendTelegramMessage(user.telegram_chat_id, testMessage, 'task');
     if (!sent) {
       return errorResponse(
         res,

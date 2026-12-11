@@ -203,7 +203,6 @@ model Chat{
   id            Int         @id @default(autoincrement())
   chatId        String      @map("chat_id")
   messageId     String      @map("message_id")
-  userId        Int?        @map("user_id")
   type          chatType    @default(task)
   createdAt     DateTime    @default(now()) @map("created_at")
   updatedAt     DateTime    @updatedAt @map("updated_at")

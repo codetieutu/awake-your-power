@@ -14,7 +14,6 @@ let pollingCronJob: ScheduledTask | null = null;
 export const sendTelegramMessage = async (
   chatId: string,
   text: string,
-  userId: number,
   type: chatType
 ): Promise<boolean> => {
   const { telegramBotToken } = config;
@@ -50,12 +49,11 @@ export const sendTelegramMessage = async (
       return false;
     }
 
-    await deleteOldMessenger(userId, type);
+    await deleteOldMessenger(chatId, type);
     const chatData: ChatCreateInput = {
       chatId,
       messageId: String(data.result.message_id),
       type: "task",
-      userId
     }
     await prisma.chat.create({ data: chatData });
 
@@ -71,11 +69,11 @@ export const sendTelegramMessage = async (
  * @param type phân type để xác định lúc nào xóa
  * @param userID mỗi user chỉ có 1 mess ứng với mỗi type
  */
-const deleteOldMessenger = async (userId: number, type: chatType): Promise<boolean> => {
+const deleteOldMessenger = async (chatId: string, type: chatType): Promise<boolean> => {
   try {
     const data = await prisma.chat.findFirst({
       where: {
-        userId,
+        chatId,
         type
       }
     });
@@ -358,17 +356,8 @@ export const pollAndSendDueReminders = async (): Promise<number> => {
       }
 
       const message = formatTaskReminderMessage(task, user, reminder);
-      const success = await sendTelegramMessage(userChatId, message, user.id, 'task');
-      const data = await prisma.chat.findFirst({
-        where: {
-          userId: user.id,
-          type: 'task'
-        }
-      })
-      if (data) {
-        await deleteTelegramMessage(data.chatId, data.messageId,)
+      const success = await sendTelegramMessage(userChatId, message, 'task');
 
-      }
 
       if (success) {
         await prisma.reminder.update({

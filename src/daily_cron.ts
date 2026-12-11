@@ -74,7 +74,7 @@ async function sendDailyDigest() {
             `Hôm nay bạn có ${tasks.length} việc:\n` +
             tasks.map((t, i) => `${i + 1}. ${t.title}`).join('\n');
         try {
-            await sendTelegramMessage(user.telegram_chat_id!, text);
+            await sendTelegramMessage(user.telegram_chat_id!, text, 'startDay');
             console.log("đã gửi thành công")
         } catch (err) {
             console.error(`Gửi digest lỗi cho user ${user.id}:`);
