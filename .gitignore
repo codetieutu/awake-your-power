@@ -10,3 +10,4 @@ client_secret_458433453391-6gv62kffqsr9t853g6dnnscuivns9dmk.apps.googleuserconte
 /src/generated/prisma
 
 /generated/prisma
+src/test.ts

@@ -1,7 +1,7 @@
 {
   "name": "anh-em",
   "type": "module",
-  "version": "1.0.0",
+  "version": "2.2.4",
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",

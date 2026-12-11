@@ -1,6 +1,8 @@
 import cron, { ScheduledTask } from "node-cron";
 import { config } from "../config/index.js";
 import prisma from "../config/prisma.js";
+import { ChatCreateInput } from "../generated/prisma/models.js";
+import { chatType } from "../generated/prisma/enums.js";
 
 // Khóa chống chồng chéo khi worker polling đang chạy
 let isPolling = false;
@@ -11,7 +13,9 @@ let pollingCronJob: ScheduledTask | null = null;
  */
 export const sendTelegramMessage = async (
   chatId: string,
-  text: string
+  text: string,
+  userId: number,
+  type: chatType
 ): Promise<boolean> => {
   const { telegramBotToken } = config;
 
@@ -46,12 +50,96 @@ export const sendTelegramMessage = async (
       return false;
     }
 
+    await deleteOldMessenger(userId, type);
+    const chatData: ChatCreateInput = {
+      chatId,
+      messageId: String(data.result.message_id),
+      type: "task",
+      userId
+    }
+    await prisma.chat.create({ data: chatData });
+
     return true;
   } catch (error) {
     console.error("[Telegram] Lỗi kết nối đến Telegram API:", error);
     return false;
   }
 };
+
+/**
+ * xóa tin nhắn cũ của user
+ * @param type phân type để xác định lúc nào xóa
+ * @param userID mỗi user chỉ có 1 mess ứng với mỗi type
+ */
+const deleteOldMessenger = async (userId: number, type: chatType): Promise<boolean> => {
+  try {
+    const data = await prisma.chat.findFirst({
+      where: {
+        userId,
+        type
+      }
+    });
+    if (data) {
+      deleteTelegramMessage(data.chatId, data.messageId);
+      await prisma.chat.delete({
+        where: { id: data.id }
+      })
+    }
+    return true;
+  } catch (error) {
+    console.error("lỗi khi xóa tin nhắn cũ")
+    return false
+  }
+
+}
+
+/**
+ * Xóa một tin nhắn trên Telegram
+ * @param chatId ID của đoạn chat (BigInt, number hoặc string)
+ * @param messageId ID của tin nhắn cần xóa
+ * @returns true nếu xóa thành công (hoặc tin nhắn đã không còn tồn tại), false nếu thất bại
+ */
+async function deleteTelegramMessage(
+  chatId: string,
+  messageId: string,
+): Promise<boolean> {
+  try {
+    const { telegramBotToken } = config;
+    const url = `https://api.telegram.org/bot${telegramBotToken}/deleteMessage`;
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        chat_id: chatId, // Convert sang string để an toàn với BigInt
+        message_id: messageId,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!data.ok) {
+      // Nếu lỗi do tin nhắn đã bị xóa thủ công trước đó hoặc quá 48h -> coi như đã dọn dẹp xong
+      if (data.description?.includes('message to delete not found')) {
+        return true;
+      }
+      await prisma.chat.deleteMany({
+        where: {
+          chatId,
+          messageId
+        }
+      })
+      console.warn(`[Telegram Delete Warning] Chat ${chatId}, Msg ${messageId}:`, data.description);
+      return false;
+    }
+
+    return true;
+  } catch (error) {
+    console.error(`[Telegram Delete Error] Chat ${chatId}, Msg ${messageId}:`, error);
+    return false;
+  }
+}
 
 /**
  * Định dạng nội dung tin nhắn nhắc nhở công việc đẹp mắt
@@ -270,13 +358,24 @@ export const pollAndSendDueReminders = async (): Promise<number> => {
       }
 
       const message = formatTaskReminderMessage(task, user, reminder);
-      const success = await sendTelegramMessage(userChatId, message);
+      const success = await sendTelegramMessage(userChatId, message, user.id, 'task');
+      const data = await prisma.chat.findFirst({
+        where: {
+          userId: user.id,
+          type: 'task'
+        }
+      })
+      if (data) {
+        await deleteTelegramMessage(data.chatId, data.messageId,)
+
+      }
 
       if (success) {
         await prisma.reminder.update({
           where: { id: reminder.id },
           data: { status: "sent" },
         });
+
         sentCount++;
       } else {
         await prisma.reminder.update({
