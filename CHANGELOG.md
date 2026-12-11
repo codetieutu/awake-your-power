@@ -1,3 +1,6 @@
+V2.2.4: 15h30 11/12/2026
+  - Cấu trúc lại phần code backend: chia tách file nhỏ ra để dễ chỉnh sửa
+
 V2.2.3: 23h30 07/12/2026
   - Vào 6h sáng mỗi ngày hệ thống sẽ thông báo các công việc qua telegram
   
